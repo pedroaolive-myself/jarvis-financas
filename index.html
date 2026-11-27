@@ -414,7 +414,7 @@
       const email = document.getElementById('loginEmail').value.trim();
       const password = document.getElementById('loginPass').value;
       const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error) showMsg('loginMsg', 'E-mail ou senha inválidos.', false);
+      if (error) showMsg('loginMsg', `Erro: ${error.message}`, false);
       else initSession();
     });
 
