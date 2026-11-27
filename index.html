@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <title>J.A.R.V.I.S. Financeiro</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --surface: #1e293b; --surface-2: #273449;
+      --accent: #27476e; --accent-light: #3b82f6; --text: #f1f5f9;
+      --muted: #94a3b8; --border: #334155;
+      --ok: #10b981; --warn: #f59e0b; --danger: #ef4444; --free: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 76px; }
+    .hidden { display: none !important; }
+
+    /* Login */
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .login-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+    .login-card h1 { margin: 0 0 6px; font-size: 1.4rem; letter-spacing: 0.5px; }
+    .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 0.88rem; }
+
+    /* Header & Layout */
+    header { position: sticky; top: 0; z-index: 10; background: rgba(15,23,42,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header .brand { font-weight: 700; font-size: 1rem; letter-spacing: 0.6px; }
+    header .user-pill { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    main { max-width: 820px; margin: 0 auto; padding: 16px; }
+
+    /* Cards & Grids */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+    @media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    .card h2 { margin: 0 0 12px; font-size: 0.98rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .kpi span { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi strong { font-size: 1.15rem; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .b-ok { background: rgba(16,185,129,0.16); color: var(--ok); }
+    .b-warn { background: rgba(245,158,11,0.16); color: var(--warn); }
+    .b-danger { background: rgba(239,68,68,0.16); color: var(--danger); }
+    .b-free { background: rgba(56,189,248,0.16); color: var(--free); }
+
+    /* Progress & Lists */
+    .meta-row { margin-bottom: 12px; }
+    .meta-top { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
+    .meta-sub { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
+    .bar-bg { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+    .list-item:last-child { border-bottom: none; }
+    .item-title { font-size: 0.9rem; font-weight: 500; }
+    .item-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+    /* Forms */
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.92rem; }
+    textarea { resize: vertical; min-height: 70px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.86rem; }
+    .check-row input { width: auto; }
+    button { cursor: pointer; border: none; border-radius: 10px; padding: 11px 16px; font-weight: 600; font-size: 0.9rem; }
+    .btn-primary { background: var(--accent-light); color: #fff; width: 100%; margin-top: 14px; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); padding: 6px 10px; font-size: 0.76rem; }
+    .btn-danger { background: rgba(239,68,68,0.18); color: var(--danger); padding: 5px 9px; font-size: 0.74rem; }
+    .msg { font-size: 0.82rem; margin-top: 10px; padding: 8px 10px; border-radius: 8px; }
+    .msg-ok { background: rgba(16,185,129,0.15); color: var(--ok); }
+    .msg-err { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+    /* Bottom Nav */
+    nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px; z-index: 20; }
+    nav button { background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 0.72rem; border-radius: 8px; }
+    nav button.active { color: var(--accent-light); background: rgba(59,130,246,0.12); }
+    nav button span.ico { font-size: 1.15rem; }
+  </style>
+</head>
+<body>
+
+  <!-- TELA DE LOGIN -->
+  <section id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h1>J.A.R.V.I.S.</h1>
+      <p>Acesso restrito ao sistema financeiro.</p>
+      <form id="loginForm">
+        <label for="loginEmail">E-mail</label>
+        <input id="loginEmail" type="email" required autocomplete="email" />
+        <label for="loginPass">Senha</label>
+        <input id="loginPass" type="password" required autocomplete="current-password" />
+        <button class="btn-primary" type="submit">Entrar</button>
+        <div id="loginMsg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- APP PRINCIPAL -->
+  <div id="appShell" class="hidden">
+    <header>
+      <div class="brand">J.A.R.V.I.S. <span id="diasPlanoBadge" class="badge b-ok">0 dias no plano</span></div>
+      <div class="user-pill">
+        <span id="userNameLabel">...</span>
+        <button class="btn-ghost" id="btnRefresh">↻</button>
+        <button class="btn-ghost" id="btnLogout">Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="profileWarning" class="msg msg-err hidden">
+        Seu login entrou, mas falta vincular seu e-mail na tabela <code>public.usuarios</code> no Supabase.
+      </div>
+
+      <!-- ABA 1: PAINEL -->
+      <section id="tab-painel" class="tab">
+        <div class="kpi-grid">
+          <div class="card kpi"><span>Caixa Livre (CONTA)</span><strong id="kpiConta">R$ 0,00</strong></div>
+          <div class="card kpi"><span>Vale Alimentação (VA)</span><strong id="kpiVA">R$ 0,00</strong></div>
+          <div class="card kpi"><span>Faturas Mês Atual</span><strong id="kpiFatura">R$ 0,00</strong></div>
+          <div class="card kpi"><span>Reserva + Invest.</span><strong id="kpiPatrimonio">R$ 0,00</strong></div>
+        </div>
+
+        <div class="card">
+          <h2>Metas e Ritmo do Mês <span style="font-size:0.74rem;color:var(--muted)">vs. mesmo dia mês ant.</span></h2>
+          <div id="metasContainer"><p class="item-sub">Nenhuma meta cadastrada ainda.</p></div>
+        </div>
+
+        <div class="card">
+          <h2>Projeção de Despesas e Faturas (6 meses)</h2>
+          <canvas id="fluxoChart" height="170"></canvas>
+        </div>
+
+        <div class="card">
+          <h2>Últimos Lançamentos</h2>
+          <div id="recentContainer"><p class="item-sub">Nenhum lançamento registrado.</p></div>
+        </div>
+      </section>
+
+      <!-- ABA 2: LANÇAR -->
+      <section id="tab-lancar" class="tab hidden">
+        <div class="card">
+          <h2>Novo Lançamento</h2>
+          <form id="lancamentoForm">
+            <div class="row-2">
+              <div>
+                <label for="lTipo">Tipo</label>
+                <select id="lTipo">
+                  <option value="DESPESA">Despesa</option>
+                  <option value="RECEITA">Receita</option>
+                  <option value="PAGAMENTO_FATURA">Pagamento de Fatura</option>
+                  <option value="APORTE_RESERVA">Aporte Reserva</option>
+                  <option value="APORTE_INVESTIMENTO">Aporte Investimento</option>
+                  <option value="TRANSFERENCIA">Transferência</option>
+                </select>
+              </div>
+              <div>
+                <label for="lData">Data</label>
+                <input id="lData" type="date" required />
+              </div>
+            </div>
+
+            <label for="lCarteira">Carteira de Origem</label>
+            <select id="lCarteira" required></select>
+
+            <div id="destinoWrap" class="hidden">
+              <label for="lDestino">Carteira de Destino (Cartão, Reserva ou Conta)</label>
+              <select id="lDestino"></select>
+            </div>
+
+            <div class="row-2">
+              <div>
+                <label for="lValor">Valor Total (R$)</label>
+                <input id="lValor" type="number" step="0.01" min="0.01" required placeholder="0,00" />
+              </div>
+              <div id="parcelasWrap" class="hidden">
+                <label for="lParcelas">Parcelas</label>
+                <input id="lParcelas" type="number" min="1" max="48" value="1" />
+              </div>
+            </div>
+
+            <label for="lCategoria">Categoria</label>
+            <input id="lCategoria" list="catSugestoes" required placeholder="Ex: Mercado, Aluguel, Farmácia, Lazer" />
+            <datalist id="catSugestoes">
+              <option value="Moradia"></option><option value="Mercado"></option>
+              <option value="Transporte"></option><option value="Farmácia"></option>
+              <option value="Lazer"></option><option value="Assinaturas"></option>
+              <option value="Casamento"></option><option value="Salário"></option>
+              <option value="Fatura"></option><option value="Reserva"></option>
+            </datalist>
+
+            <label for="lDesc">Descrição (opcional)</label>
+            <input id="lDesc" type="text" placeholder="Ex: Supermercado Formosa, Fogão 4 bocas..." />
+
+            <label class="check-row">
+              <input id="lPlanejado" type="checkbox" checked />
+              Dentro do plano (desmarque apenas em compra por impulso)
+            </label>
+
+            <button class="btn-primary" type="submit">Registrar Lançamento</button>
+            <div id="lMsg"></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ABA 3: CARTEIRAS E METAS -->
+      <section id="tab-carteiras" class="tab hidden">
+        <div class="card">
+          <h2>Contas, VA e Cartões Ativos</h2>
+          <div id="carteirasList"><p class="item-sub">Cadastre sua primeira conta abaixo.</p></div>
+        </div>
+
+        <div class="card">
+          <h2>+ Nova Carteira ou Cartão</h2>
+          <form id="carteiraForm">
+            <div class="row-2">
+              <div>
+                <label for="cInst">Instituição</label>
+                <input id="cInst" required placeholder="Ex: Nubank, Inter, Itaú, Alelo" />
+              </div>
+              <div>
+                <label for="cNome">Apelido da Carteira</label>
+                <input id="cNome" required placeholder="Ex: Conta Principal, Cartão Black" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div>
+                <label for="cTipo">Tipo</label>
+                <select id="cTipo">
+                  <option value="CONTA">Conta Corrente</option>
+                  <option value="VA">Vale Alimentação</option>
+                  <option value="CREDITO">Cartão de Crédito</option>
+                  <option value="RESERVA">Reserva de Emergência</option>
+                  <option value="INVESTIMENTO">Investimento</option>
+                </select>
+              </div>
+              <div>
+                <label for="cLiq">Liquidez</label>
+                <select id="cLiq">
+                  <option value="IMEDIATA">Imediata</option>
+                  <option value="MEDIA">Média</option>
+                  <option value="BAIXA">Baixa</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div>
+                <label for="cSaldo">Saldo Inicial / Fatura já aberta (R$)</label>
+                <input id="cSaldo" type="number" step="0.01" value="0" />
+              </div>
+              <div>
+                <label for="cOrdem">Prioridade visual (1 = topo)</label>
+                <input id="cOrdem" type="number" min="1" max="99" value="10" />
+              </div>
+            </div>
+            <div id="creditoFields" class="hidden">
+              <div class="row-2">
+                <div>
+                  <label for="cLimite">Limite de Crédito (R$)</label>
+                  <input id="cLimite" type="number" step="0.01" placeholder="2000" />
+                </div>
+                <div class="row-2">
+                  <div>
+                    <label for="cFech">Fechamento</label>
+                    <input id="cFech" type="number" min="1" max="31" placeholder="Dia" />
+                  </div>
+                  <div>
+                    <label for="cVenc">Vencimento</label>
+                    <input id="cVenc" type="number" min="1" max="31" placeholder="Dia" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button class="btn-primary" type="submit">Salvar Carteira</button>
+            <div id="cMsg"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>+ Novo Teto Mensal por Categoria</h2>
+          <form id="metaForm">
+            <div class="row-2">
+              <div>
+                <label for="mCat">Categoria (igual ao lançamento)</label>
+                <input id="mCat" list="catSugestoes" required placeholder="Ex: Mercado, Lazer" />
+              </div>
+              <div>
+                <label for="mAlvo">Teto Mensal (R$)</label>
+                <input id="mAlvo" type="number" step="0.01" min="1" required placeholder="750" />
+              </div>
+            </div>
+            <label class="check-row">
+              <input id="mLivre" type="checkbox" />
+              Verba de uso livre sem culpa (ideal para Lazer)
+            </label>
+            <button class="btn-primary" type="submit">Salvar Meta</button>
+            <div id="mMsg"></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ABA 4: J.A.R.V.I.S. (DIRETRIZES E PERFIL) -->
+      <section id="tab-jarvis" class="tab hidden">
+        <div class="card">
+          <h2>Diretrizes Ativas (Constituição Editável)</h2>
+          <div id="diretrizesList"><p class="item-sub">Nenhuma diretriz ativa ainda.</p></div>
+        </div>
+
+        <div class="card">
+          <h2>+ Nova Diretriz do J.A.R.V.I.S.</h2>
+          <form id="diretrizForm">
+            <div class="row-2">
+              <div>
+                <label for="dFase">Fase Estratégica</label>
+                <select id="dFase">
+                  <option value="PRE_CASAMENTO">PRE_CASAMENTO</option>
+                  <option value="CONSTRUCAO_RESERVA">CONSTRUCAO_RESERVA</option>
+                  <option value="EXPANSAO_LUCRO">EXPANSAO_LUCRO</option>
+                </select>
+              </div>
+              <div>
+                <label for="dChave">Chave da Regra</label>
+                <input id="dChave" required placeholder="Ex: PISO_RESERVA_MESES" />
+              </div>
+            </div>
+            <label for="dNum">Valor Numérico de Referência (opcional)</label>
+            <input id="dNum" type="number" step="0.01" placeholder="Ex: 6 ou 12837" />
+            <label for="dTexto">Regra / Premissa</label>
+            <textarea id="dTexto" required placeholder="Ex: Priorizar liquidez diária até atingir 6 meses de custo essencial."></textarea>
+            <button class="btn-primary" type="submit">Ativar Diretriz</button>
+            <div id="dMsg"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Meu Perfil de Comunicação da IA</h2>
+          <form id="perfilForm">
+            <label for="pTom">Tom de Voz</label>
+            <textarea id="pTom"></textarea>
+            <label for="pFoco">Foco dos Alertas</label>
+            <textarea id="pFoco"></textarea>
+            <button class="btn-primary" type="submit">Atualizar Meu Perfil</button>
+            <div id="pMsg"></div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <nav>
+      <button class="active" data-tab="painel"><span class="ico">📊</span>Painel</button>
+      <button data-tab="lancar"><span class="ico">➕</span>Lançar</button>
+      <button data-tab="carteiras"><span class="ico">💳</span>Carteiras</button>
+      <button data-tab="jarvis"><span class="ico">⚙️</span>J.A.R.V.I.S.</button>
+    </nav>
+  </div>
+
+  <script>
+    // === CONFIGURAÇÃO DO SEU SUPABASE ===
+    const SUPABASE_URL = 'https://qraugqggzlkvqjhdhyuv.supabase.co/rest/v1/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_rQRydRDERmu7M4EfdQjs6Q_B8v0PImR';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    let currentProfile = null;
+    let carteirasCache = [];
+    let fluxoChartInstance = null;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const todayISO = () => {
+      const d = new Date();
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    };
+    const monthLabel = (iso) => {
+      const [y, m] = iso.split('-');
+      const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      return `${nomes[parseInt(m, 10) - 1]}/${y.slice(2)}`;
+    };
+    const showMsg = (id, text, ok = true) => {
+      const el = document.getElementById(id);
+      el.className = `msg ${ok ? 'msg-ok' : 'msg-err'}`;
+      el.textContent = text;
+    };
+
+    // === NAVEGAÇÃO ===
+    document.querySelectorAll('nav button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav button').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach((t) => t.classList.add('hidden'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    // === AUTENTICAÇÃO ===
+    async function initSession() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) {
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        document.getElementById('lData').value = todayISO();
+        await loadAll(session.user);
+      } else {
+        document.getElementById('loginView').classList.remove('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) showMsg('loginMsg', 'E-mail ou senha inválidos.', false);
+      else initSession();
+    });
+
+    document.getElementById('btnLogout').addEventListener('click', async () => {
+      await db.auth.signOut();
+      initSession();
+    });
+    document.getElementById('btnRefresh').addEventListener('click', () => initSession());
+
+    // === CARGA PRINCIPAL ===
+    async function loadAll(authUser) {
+      const { data: profile } = await db.from('usuarios').select('*').eq('auth_user_id', authUser.id).maybeSingle();
+      currentProfile = profile;
+      document.getElementById('userNameLabel').textContent = profile ? profile.nome : authUser.email;
+      document.getElementById('profileWarning').classList.toggle('hidden', !!profile);
+      if (profile) {
+        document.getElementById('pTom').value = profile.tom_ia || '';
+        document.getElementById('pFoco').value = profile.foco_alertas || '';
+      }
+
+      const [saldosRes, metasRes, diasRes, fluxoRes, recentRes, dirRes] = await Promise.all([
+        db.from('vw_saldos_e_limites').select('*').order('ordem_exibicao', { ascending: true }),
+        db.from('vw_painel_metas_mes').select('*').order('pct_consumido', { ascending: false }),
+        db.from('vw_dias_no_plano').select('*').maybeSingle(),
+        db.from('vw_fluxo_mensal_carteiras').select('*').order('mes_fatura', { ascending: true }),
+        db.from('lancamentos').select('id, data_compra, categoria, descricao, valor, tipo, parcela_atual, total_parcelas, grupo_parcelamento, carteiras:carteira_id(nome)').order('criado_em', { ascending: false }).limit(10),
+        db.from('diretrizes_jarvis').select('*').eq('ativa', true).order('atualizado_em', { ascending: false })
+      ]);
+
+      carteirasCache = saldosRes.data || [];
+      renderKPIs(carteirasCache, fluxoRes.data || [], diasRes.data);
+      renderMetas(metasRes.data || []);
+      renderFluxoChart(fluxoRes.data || []);
+      renderRecent(recentRes.data || []);
+      renderCarteiras(carteirasCache);
+      populateWalletSelects(carteirasCache);
+      renderDiretrizes(dirRes.data || []);
+    }
+
+    function renderKPIs(saldos, fluxo, diasData) {
+      const sumBy = (tipos) => saldos.filter((c) => tipos.includes(c.tipo)).reduce((a, c) => a + Number(c.saldo_disponivel || 0), 0);
+      const mesAtual = todayISO().slice(0, 7) + '-01';
+      const faturasMes = fluxo
+        .filter((f) => f.tipo_carteira === 'CREDITO' && f.mes_fatura === mesAtual)
+        .reduce((a, f) => a + Number(f.total_despesas || 0), 0);
+
+      document.getElementById('kpiConta').textContent = brl.format(sumBy(['CONTA']));
+      document.getElementById('kpiVA').textContent = brl.format(sumBy(['VA']));
+      document.getElementById('kpiFatura').textContent = brl.format(faturasMes);
+      document.getElementById('kpiPatrimonio').textContent = brl.format(sumBy(['RESERVA', 'INVESTIMENTO']));
+
+      const dias = diasData ? Number(diasData.dias_no_plano_atual || 0) : 0;
+      document.getElementById('diasPlanoBadge').textContent = `${dias} ${dias === 1 ? 'dia' : 'dias'} no plano`;
+    }
+
+    function renderMetas(metas) {
+      const box = document.getElementById('metasContainer');
+      if (!metas.length) {
+        box.innerHTML = '<p class="item-sub">Cadastre seus tetos mensais na aba Carteiras.</p>';
+        return;
+      }
+      const colorMap = { VERDE: 'var(--ok)', AMARELO: 'var(--warn)', VERMELHO: 'var(--danger)', LIVRE_NO_PLANO: 'var(--free)' };
+      const badgeMap = { VERDE: ['b-ok', 'No ritmo'], AMARELO: ['b-warn', 'Atenção'], VERMELHO: ['b-danger', 'Limite'], LIVRE_NO_PLANO: ['b-free', 'Livre s/ culpa'] };
+
+      box.innerHTML = metas.map((m) => {
+        const pct = Math.min(100, Number(m.pct_consumido || 0));
+        const [bClass, bText] = badgeMap[m.status_alerta] || ['b-ok', m.status_alerta];
+        const comp = m.dif_pct_vs_anterior !== null
+          ? `${Number(m.dif_pct_vs_anterior) > 0 ? '+' : ''}${m.dif_pct_vs_anterior}% (${brl.format(m.dif_absoluta_vs_anterior)}) vs. mês ant.`
+          : 'Sem base no mês anterior';
+        return `
+          <div class="meta-row">
+            <div class="meta-top">
+              <span><strong>${esc(m.categoria)}</strong> <span class="badge ${bClass}">${bText}</span></span>
+              <span>${brl.format(m.gasto_atual)} / ${brl.format(m.teto_mensal)}</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${colorMap[m.status_alerta] || 'var(--ok)'}"></div></div>
+            <div class="meta-sub"><span>Resta: ${brl.format(m.saldo_restante)}</span><span>${comp}</span></div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderFluxoChart(fluxo) {
+      const mesAtual = todayISO().slice(0, 7) + '-01';
+      const porMes = {};
+      fluxo.filter((f) => f.mes_fatura >= mesAtual).forEach((f) => {
+        if (!porMes[f.mes_fatura]) porMes[f.mes_fatura] = { credito: 0, contaVa: 0 };
+        if (f.tipo_carteira === 'CREDITO') porMes[f.mes_fatura].credito += Number(f.total_despesas || 0);
+        else porMes[f.mes_fatura].contaVa += Number(f.total_despesas || 0);
+      });
+      const meses = Object.keys(porMes).sort().slice(0, 6);
+      const ctx = document.getElementById('fluxoChart');
+      if (fluxoChartInstance) fluxoChartInstance.destroy();
+      fluxoChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: meses.map(monthLabel),
+          datasets: [
+            { label: 'Faturas (Crédito)', data: meses.map((m) => porMes[m].credito), backgroundColor: '#f59e0b', borderRadius: 6 },
+            { label: 'Conta / VA', data: meses.map((m) => porMes[m].contaVa), backgroundColor: '#3b82f6', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            x: { stacked: true, ticks: { color: '#94a3b8' }, grid: { display: false } },
+            y: { stacked: true, ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+          }
+        }
+      });
+    }
+
+    function renderRecent(items) {
+      const box = document.getElementById('recentContainer');
+      if (!items.length) {
+        box.innerHTML = '<p class="item-sub">Nenhum lançamento ainda.</p>';
+        return;
+      }
+      box.innerHTML = items.map((i) => {
+        const parc = i.total_parcelas > 1 ? ` (${i.parcela_atual}/${i.total_parcelas})` : '';
+        const sinal = i.tipo === 'RECEITA' ? '+' : '-';
+        const cor = i.tipo === 'RECEITA' ? 'var(--ok)' : 'var(--text)';
+        return `
+          <div class="list-item">
+            <div>
+              <div class="item-title">${esc(i.categoria)}${parc} ${i.descricao ? '· ' + esc(i.descricao) : ''}</div>
+              <div class="item-sub">${i.data_compra.split('-').reverse().join('/')} · ${esc(i.carteiras?.nome || '')} · ${esc(i.tipo)}</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:700;color:${cor}">${sinal} ${brl.format(i.valor)}</div>
+              <button class="btn-danger" onclick="deleteLanc('${i.id}', '${i.grupo_parcelamento || ''}', ${i.total_parcelas})">Excluir</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    window.deleteLanc = async (id, grupo, totalParc) => {
+      const msg = totalParc > 1 ? 'Excluir TODAS as parcelas desta compra?' : 'Excluir este lançamento?';
+      if (!confirm(msg)) return;
+      if (totalParc > 1 && grupo) await db.from('lancamentos').delete().eq('grupo_parcelamento', grupo);
+      else await db.from('lancamentos').delete().eq('id', id);
+      initSession();
+    };
+
+    function renderCarteiras(list) {
+      const box = document.getElementById('carteirasList');
+      if (!list.length) {
+        box.innerHTML = '<p class="item-sub">Nenhuma carteira cadastrada.</p>';
+        return;
+      }
+      box.innerHTML = list.map((c) => {
+        const info = c.tipo === 'CREDITO'
+          ? `Disp.: ${brl.format(c.limite_disponivel)} / Limite: ${brl.format(c.limite_credito)} · Fecha dia ${c.dia_fechamento || '-'} · Vence dia ${c.dia_vencimento || '-'}`
+          : `Saldo disponível: <strong>${brl.format(c.saldo_disponivel)}</strong> · Liquidez ${esc(c.liquidez)}`;
+        return `
+          <div class="list-item">
+            <div>
+              <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span></div>
+              <div class="item-sub">${esc(c.tipo)} · ${info}</div>
+            </div>
+            <button class="btn-danger" onclick="arquivarCarteira('${c.id}')">Arquivar</button>
+          </div>`;
+      }).join('');
+    }
+
+    window.arquivarCarteira = async (id) => {
+      if (!confirm('Arquivar esta carteira? O histórico de lançamentos será preservado.')) return;
+      await db.from('carteiras').update({ ativa: false }).eq('id', id);
+      initSession();
+    };
+
+    function populateWalletSelects(list) {
+      const opts = list.map((c) => `<option value="${c.id}" data-tipo="${c.tipo}">${esc(c.nome)} (${esc(c.instituicao)} · ${c.tipo})</option>`).join('');
+      document.getElementById('lCarteira').innerHTML = opts || '<option value="">Cadastre uma carteira primeiro</option>';
+      document.getElementById('lDestino').innerHTML = opts;
+      toggleLancFields();
+    }
+
+    function toggleLancFields() {
+      const tipo = document.getElementById('lTipo').value;
+      const sel = document.getElementById('lCarteira');
+      const tipoCart = sel.options[sel.selectedIndex]?.dataset?.tipo;
+      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA'].includes(tipo);
+      document.getElementById('destinoWrap').classList.toggle('hidden', !usaDestino);
+      document.getElementById('parcelasWrap').classList.toggle('hidden', !(tipo === 'DESPESA' && tipoCart === 'CREDITO'));
+    }
+    document.getElementById('lTipo').addEventListener('change', toggleLancFields);
+    document.getElementById('lCarteira').addEventListener('change', toggleLancFields);
+
+    // === SUBMIT: LANÇAMENTO VIA RPC ===
+    document.getElementById('lancamentoForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentProfile) return showMsg('lMsg', 'Vincule seu usuário em public.usuarios primeiro.', false);
+      const tipo = document.getElementById('lTipo').value;
+      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA'].includes(tipo);
+      const parcelas = document.getElementById('parcelasWrap').classList.contains('hidden') ? 1 : parseInt(document.getElementById('lParcelas').value || '1', 10);
+
+      const { error } = await db.rpc('registrar_lancamento', {
+        p_usuario_id: currentProfile.id,
+        p_carteira_id: document.getElementById('lCarteira').value,
+        p_tipo: tipo,
+        p_categoria: document.getElementById('lCategoria').value.trim(),
+        p_descricao: document.getElementById('lDesc').value.trim() || null,
+        p_valor_total: parseFloat(document.getElementById('lValor').value),
+        p_data_compra: document.getElementById('lData').value,
+        p_total_parcelas: parcelas,
+        p_planejado: document.getElementById('lPlanejado').checked,
+        p_carteira_destino_id: usaDestino ? document.getElementById('lDestino').value : null,
+        p_hash_base: null
+      });
+      if (error) showMsg('lMsg', `Erro: ${error.message}`, false);
+      else {
+        showMsg('lMsg', 'Lançamento gravado com sucesso!');
+        document.getElementById('lValor').value = '';
+        document.getElementById('lDesc').value = '';
+        document.getElementById('lParcelas').value = '1';
+        initSession();
+      }
+    });
+
+    // === SUBMIT: NOVA CARTEIRA ===
+    document.getElementById('cTipo').addEventListener('change', (e) => {
+      document.getElementById('creditoFields').classList.toggle('hidden', e.target.value !== 'CREDITO');
+    });
+    document.getElementById('carteiraForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const tipo = document.getElementById('cTipo').value;
+      const payload = {
+        instituicao: document.getElementById('cInst').value.trim(),
+        nome: document.getElementById('cNome').value.trim(),
+        tipo,
+        liquidez: document.getElementById('cLiq').value,
+        saldo_inicial: parseFloat(document.getElementById('cSaldo').value || '0'),
+        ordem_exibicao: parseInt(document.getElementById('cOrdem').value || '10', 10),
+        limite_credito: tipo === 'CREDITO' ? parseFloat(document.getElementById('cLimite').value || '0') : null,
+        dia_fechamento: tipo === 'CREDITO' ? parseInt(document.getElementById('cFech').value || '1', 10) : null,
+        dia_vencimento: tipo === 'CREDITO' ? parseInt(document.getElementById('cVenc').value || '10', 10) : null
+      };
+      const { error } = await db.from('carteiras').insert(payload);
+      if (error) showMsg('cMsg', `Erro: ${error.message}`, false);
+      else {
+        showMsg('cMsg', 'Carteira cadastrada!');
+        e.target.reset();
+        document.getElementById('creditoFields').classList.add('hidden');
+        initSession();
+      }
+    });
+
+    // === SUBMIT: NOVA META ===
+    document.getElementById('metaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { error } = await db.from('metas').insert({
+        tipo: 'TETO_MENSAL',
+        categoria: document.getElementById('mCat').value.trim(),
+        valor_alvo: parseFloat(document.getElementById('mAlvo').value),
+        uso_livre_sem_culpa: document.getElementById('mLivre').checked
+      });
+      if (error) showMsg('mMsg', `Erro: ${error.message}`, false);
+      else {
+        showMsg('mMsg', 'Teto mensal salvo!');
+        e.target.reset();
+        initSession();
+      }
+    });
+
+    // === DIRETRIZES (SCD TIPO 2) E PERFIL ===
+    function renderDiretrizes(list) {
+      const box = document.getElementById('diretrizesList');
+      if (!list.length) {
+        box.innerHTML = '<p class="item-sub">Nenhuma diretriz ativa ainda.</p>';
+        return;
+      }
+      box.innerHTML = list.map((d) => `
+        <div class="list-item">
+          <div>
+            <div class="item-title"><span class="badge b-free">${esc(d.fase)}</span> ${esc(d.chave)} ${d.valor_numerico !== null ? `(${d.valor_numerico})` : ''}</div>
+            <div class="item-sub">${esc(d.regra_texto)}</div>
+          </div>
+          <button class="btn-danger" onclick="encerrarDiretriz('${d.id}')">Encerrar</button>
+        </div>`).join('');
+    }
+
+    window.encerrarDiretriz = async (id) => {
+      await db.from('diretrizes_jarvis').update({ ativa: false, vigencia_fim: todayISO() }).eq('id', id);
+      initSession();
+    };
+
+    document.getElementById('diretrizForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const numVal = document.getElementById('dNum').value;
+      const { error } = await db.from('diretrizes_jarvis').insert({
+        fase: document.getElementById('dFase').value,
+        chave: document.getElementById('dChave').value.trim().toUpperCase(),
+        valor_numerico: numVal ? parseFloat(numVal) : null,
+        regra_texto: document.getElementById('dTexto').value.trim()
+      });
+      if (error) showMsg('dMsg', `Erro: ${error.message}`, false);
+      else {
+        showMsg('dMsg', 'Diretriz ativada!');
+        e.target.reset();
+        initSession();
+      }
+    });
+
+    document.getElementById('perfilForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentProfile) return;
+      const { error } = await db.from('usuarios').update({
+        tom_ia: document.getElementById('pTom').value.trim(),
+        foco_alertas: document.getElementById('pFoco').value.trim()
+      }).eq('id', currentProfile.id);
+      if (error) showMsg('pMsg', `Erro: ${error.message}`, false);
+      else showMsg('pMsg', 'Perfil de comunicação atualizado!');
+    });
+
+    initSession();
+  </script>
+</body>
+</html>
