@@ -1,4 +1,5 @@
 {
+  "id": "/jarvis-financas/",
   "name": "J.A.R.V.I.S. Financeiro",
   "short_name": "J.A.R.V.I.S.",
   "description": "Sistema Operacional Financeiro do Casal",
@@ -7,5 +8,19 @@
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#1e3a5f",
-  "orientation": "portrait"
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpg",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpg",
+      "purpose": "maskable"
+    }
+  ]
 }
