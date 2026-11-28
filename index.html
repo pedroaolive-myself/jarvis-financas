@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <link rel="icon" type="image/jpg" href="./icon-512.jpg" /> 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#1e3a5f" />
+  <meta name="theme-color" content="#1e293b" />
   <title>J.A.R.V.I.S. Financeiro</title>
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-512.png" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <style>
@@ -16,65 +16,83 @@
       --muted: #94a3b8; --border: #334155;
       --ok: #10b981; --warn: #f59e0b; --danger: #ef4444; --free: #38bdf8;
     }
+    [data-theme="botanico-claro"] {
+      --bg: #f4f6f2; --surface: #ffffff; --surface-2: #e7ece3;
+      --accent: #3d5a45; --accent-light: #4a7054; --text: #1c261f;
+      --muted: #5a6b5e; --border: #d5ddd0;
+      --ok: #059669; --warn: #d97706; --danger: #dc2626; --free: #0284c7;
+    }
+    [data-theme="areia-claro"] {
+      --bg: #faf6f0; --surface: #ffffff; --surface-2: #efe7dc;
+      --accent: #8c5a3c; --accent-light: #b06d46; --text: #2b211b;
+      --muted: #76665b; --border: #e3d8ca;
+      --ok: #059669; --warn: #d97706; --danger: #dc2626; --free: #0284c7;
+    }
+    [data-theme="noite-ametista"] {
+      --bg: #13111c; --surface: #1d192b; --surface-2: #2a243d;
+      --accent: #5b3cc4; --accent-light: #8b5cf6; --text: #f3f0ff;
+      --muted: #a59ec2; --border: #352e4d;
+      --ok: #10b981; --warn: #f59e0b; --danger: #f43f5e; --free: #38bdf8;
+    }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 76px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 78px; transition: background 0.2s, color 0.2s; }
     .hidden { display: none !important; }
 
-    /* Login */
     .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
     .login-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
     .login-card h1 { margin: 0 0 6px; font-size: 1.4rem; letter-spacing: 0.5px; }
     .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 0.88rem; }
 
-    /* Header & Layout */
-    header { position: sticky; top: 0; z-index: 10; background: rgba(15,23,42,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
-    header .brand { font-weight: 700; font-size: 1rem; letter-spacing: 0.6px; }
-    header .user-pill { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    header { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header .brand { font-weight: 700; font-size: 1rem; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    header .user-pill { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
     main { max-width: 820px; margin: 0 auto; padding: 16px; }
 
-    /* Cards & Grids */
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
     @media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-    .card h2 { margin: 0 0 12px; font-size: 0.98rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
-    .kpi span { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; }
-    .kpi strong { font-size: 1.15rem; }
-    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .card h2 { margin: 0 0 12px; font-size: 0.96rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .kpi span { display: block; font-size: 0.73rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi strong { font-size: 1.12rem; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; }
     .b-ok { background: rgba(16,185,129,0.16); color: var(--ok); }
     .b-warn { background: rgba(245,158,11,0.16); color: var(--warn); }
     .b-danger { background: rgba(239,68,68,0.16); color: var(--danger); }
     .b-free { background: rgba(56,189,248,0.16); color: var(--free); }
 
-    /* Progress & Lists */
     .meta-row { margin-bottom: 12px; }
-    .meta-top { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
-    .meta-sub { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
+    .meta-top { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; gap: 8px; }
+    .meta-sub { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-top: 3px; gap: 8px; }
     .bar-bg { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+
     .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
     .list-item:last-child { border-bottom: none; }
-    .item-title { font-size: 0.9rem; font-weight: 500; }
-    .item-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .item-title { font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .item-sub { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+    .actions-col { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+    .actions-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
 
-    /* Forms */
-    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 10px 0 4px; }
-    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.92rem; }
-    textarea { resize: vertical; min-height: 70px; }
+    label { display: block; font-size: 0.77rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.9rem; }
+    input[type="color"] { height: 42px; padding: 4px; cursor: pointer; }
+    textarea { resize: vertical; min-height: 68px; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.86rem; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.85rem; }
     .check-row input { width: auto; }
-    button { cursor: pointer; border: none; border-radius: 10px; padding: 11px 16px; font-weight: 600; font-size: 0.9rem; }
+    button { cursor: pointer; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 600; font-size: 0.86rem; }
     .btn-primary { background: var(--accent-light); color: #fff; width: 100%; margin-top: 14px; }
-    .btn-ghost { background: var(--surface-2); color: var(--text); padding: 6px 10px; font-size: 0.76rem; }
-    .btn-danger { background: rgba(239,68,68,0.18); color: var(--danger); padding: 5px 9px; font-size: 0.74rem; }
-    .msg { font-size: 0.82rem; margin-top: 10px; padding: 8px 10px; border-radius: 8px; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); padding: 6px 10px; font-size: 0.75rem; }
+    .btn-ok { background: rgba(16,185,129,0.18); color: var(--ok); padding: 5px 9px; font-size: 0.73rem; }
+    .btn-warn { background: rgba(245,158,11,0.18); color: var(--warn); padding: 5px 9px; font-size: 0.73rem; }
+    .btn-danger { background: rgba(239,68,68,0.18); color: var(--danger); padding: 5px 9px; font-size: 0.73rem; }
+    .msg { font-size: 0.81rem; margin-top: 10px; padding: 8px 10px; border-radius: 8px; }
     .msg-ok { background: rgba(16,185,129,0.15); color: var(--ok); }
     .msg-err { background: rgba(239,68,68,0.15); color: var(--danger); }
 
-    /* Bottom Nav */
     nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px; z-index: 20; }
     nav button { background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 0.72rem; border-radius: 8px; }
-    nav button.active { color: var(--accent-light); background: rgba(59,130,246,0.12); }
+    nav button.active { color: var(--accent-light); background: var(--surface-2); }
     nav button span.ico { font-size: 1.15rem; }
   </style>
 </head>
@@ -102,7 +120,7 @@
       <div class="brand">J.A.R.V.I.S. <span id="diasPlanoBadge" class="badge b-ok">0 dias no plano</span></div>
       <div class="user-pill">
         <span id="userNameLabel">...</span>
-        <button class="btn-ghost" id="btnRefresh">↻</button>
+        <button class="btn-ghost" id="btnRefresh" title="Atualizar">↻</button>
         <button class="btn-ghost" id="btnLogout">Sair</button>
       </div>
     </header>
@@ -122,13 +140,18 @@
         </div>
 
         <div class="card">
-          <h2>Metas e Ritmo do Mês <span style="font-size:0.74rem;color:var(--muted)">vs. mesmo dia mês ant.</span></h2>
+          <h2>Radar de Vencimentos <span style="font-size:0.73rem;color:var(--muted)">Fixos + Faturas</span></h2>
+          <div id="radarContainer"><p class="item-sub">Nenhum vencimento ou conta fixa cadastrada.</p></div>
+        </div>
+
+        <div class="card">
+          <h2>Metas e Ritmo do Mês <span style="font-size:0.73rem;color:var(--muted)">vs. mesmo dia mês ant.</span></h2>
           <div id="metasContainer"><p class="item-sub">Nenhuma meta cadastrada ainda.</p></div>
         </div>
 
         <div class="card">
           <h2>Projeção de Despesas e Faturas (6 meses)</h2>
-          <canvas id="fluxoChart" height="170"></canvas>
+          <canvas id="fluxoChart" height="175"></canvas>
         </div>
 
         <div class="card">
@@ -151,7 +174,9 @@
                   <option value="PAGAMENTO_FATURA">Pagamento de Fatura</option>
                   <option value="APORTE_RESERVA">Aporte Reserva</option>
                   <option value="APORTE_INVESTIMENTO">Aporte Investimento</option>
-                  <option value="TRANSFERENCIA">Transferência</option>
+                  <option value="RESGATE">Resgate (Reserva/Invest. → Conta)</option>
+                  <option value="TRANSFERENCIA">Transferência entre Contas</option>
+                  <option value="RENDIMENTO">Rendimento Manual</option>
                 </select>
               </div>
               <div>
@@ -180,17 +205,18 @@
             </div>
 
             <label for="lCategoria">Categoria</label>
-            <input id="lCategoria" list="catSugestoes" required placeholder="Ex: Mercado, Aluguel, Farmácia, Lazer" />
+            <input id="lCategoria" list="catSugestoes" required placeholder="Ex: Mercado, Moradia, Farmácia, Lazer" />
             <datalist id="catSugestoes">
               <option value="Moradia"></option><option value="Mercado"></option>
-              <option value="Transporte"></option><option value="Farmácia"></option>
-              <option value="Lazer"></option><option value="Assinaturas"></option>
-              <option value="Casamento"></option><option value="Salário"></option>
-              <option value="Fatura"></option><option value="Reserva"></option>
+              <option value="Casa e Higiene"></option><option value="Transporte"></option>
+              <option value="Farmácia"></option><option value="Assinaturas"></option>
+              <option value="Lazer"></option><option value="Casamento"></option>
+              <option value="Salário"></option><option value="Fatura"></option>
+              <option value="Reserva"></option><option value="Rendimento"></option>
             </datalist>
 
             <label for="lDesc">Descrição (opcional)</label>
-            <input id="lDesc" type="text" placeholder="Ex: Supermercado Formosa, Fogão 4 bocas..." />
+            <input id="lDesc" type="text" placeholder="Ex: Mercado Formosa, Cofrinho 120% CDI..." />
 
             <label class="check-row">
               <input id="lPlanejado" type="checkbox" checked />
@@ -203,24 +229,24 @@
         </div>
       </section>
 
-      <!-- ABA 3: CARTEIRAS E METAS -->
+      <!-- ABA 3: CARTEIRAS, INVESTIMENTOS, FIXOS E METAS -->
       <section id="tab-carteiras" class="tab hidden">
         <div class="card">
-          <h2>Contas, VA e Cartões Ativos</h2>
+          <h2>Contas, Cofrinhos e Cartões Ativos</h2>
           <div id="carteirasList"><p class="item-sub">Cadastre sua primeira conta abaixo.</p></div>
         </div>
 
         <div class="card">
-          <h2>+ Nova Carteira ou Cartão</h2>
+          <h2>+ Nova Carteira, Cofrinho ou Cartão</h2>
           <form id="carteiraForm">
             <div class="row-2">
               <div>
                 <label for="cInst">Instituição</label>
-                <input id="cInst" required placeholder="Ex: Nubank, Inter, Itaú, Alelo" />
+                <input id="cInst" required placeholder="Ex: Mercado Pago, Nubank, Itaú" />
               </div>
               <div>
                 <label for="cNome">Apelido da Carteira</label>
-                <input id="cNome" required placeholder="Ex: Conta Principal, Cartão Black" />
+                <input id="cNome" required placeholder="Ex: Cofrinho Turbo, Conta Salário" />
               </div>
             </div>
             <div class="row-2">
@@ -230,10 +256,16 @@
                   <option value="CONTA">Conta Corrente</option>
                   <option value="VA">Vale Alimentação</option>
                   <option value="CREDITO">Cartão de Crédito</option>
-                  <option value="RESERVA">Reserva de Emergência</option>
+                  <option value="RESERVA">Reserva / Cofrinho Líquido</option>
                   <option value="INVESTIMENTO">Investimento</option>
                 </select>
               </div>
+              <div>
+                <label for="cTitular">Titular (CPF)</label>
+                <select id="cTitular"><option value="">Conjunta / Casal</option></select>
+              </div>
+            </div>
+            <div class="row-2">
               <div>
                 <label for="cLiq">Liquidez</label>
                 <select id="cLiq">
@@ -242,17 +274,14 @@
                   <option value="BAIXA">Baixa</option>
                 </select>
               </div>
-            </div>
-            <div class="row-2">
-              <div>
-                <label for="cSaldo">Saldo Inicial / Fatura já aberta (R$)</label>
-                <input id="cSaldo" type="number" step="0.01" value="0" />
-              </div>
               <div>
                 <label for="cOrdem">Prioridade visual (1 = topo)</label>
                 <input id="cOrdem" type="number" min="1" max="99" value="10" />
               </div>
             </div>
+            <label for="cSaldo">Saldo Inicial na Data de Corte (R$ — deixe 0 para cartões)</label>
+            <input id="cSaldo" type="number" step="0.01" value="0" />
+
             <div id="creditoFields" class="hidden">
               <div class="row-2">
                 <div>
@@ -271,8 +300,96 @@
                 </div>
               </div>
             </div>
+
+            <div id="investFields" class="hidden">
+              <div class="row-2">
+                <div>
+                  <label for="cIndex">Indexador</label>
+                  <select id="cIndex">
+                    <option value="">Não aplicável</option>
+                    <option value="CDI">CDI (%)</option>
+                    <option value="SELIC">SELIC (%)</option>
+                    <option value="IPCA">IPCA + (% a.a.)</option>
+                    <option value="PRE">Pré-fixado (% a.a.)</option>
+                    <option value="VARIAVEL">Renda Variável</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="cTaxa">Taxa Contratada</label>
+                  <input id="cTaxa" type="number" step="0.01" placeholder="Ex: 120 ou 130" />
+                </div>
+              </div>
+              <div class="row-2">
+                <div>
+                  <label for="cTeto">Teto Promocional por CPF (R$)</label>
+                  <input id="cTeto" type="number" step="0.01" placeholder="Ex: 5000 ou 10000" />
+                </div>
+                <div>
+                  <label for="cLiqDias">Prazo de Resgate (dias)</label>
+                  <input id="cLiqDias" type="number" min="0" value="0" />
+                </div>
+              </div>
+            </div>
+
             <button class="btn-primary" type="submit">Salvar Carteira</button>
             <div id="cMsg"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>+ Novo Custo Fixo / Lembrete Mensal</h2>
+          <form id="fixoForm">
+            <div class="row-2">
+              <div>
+                <label for="fTitulo">Nome da Conta</label>
+                <input id="fTitulo" required placeholder="Ex: Aluguel, Energia, Google AI Pro" />
+              </div>
+              <div>
+                <label for="fCat">Categoria</label>
+                <input id="fCat" list="catSugestoes" required placeholder="Ex: Moradia, Assinaturas" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div>
+                <label for="fValor">Valor Estimado / Fixo (R$)</label>
+                <input id="fValor" type="number" step="0.01" min="0.01" required placeholder="107.00" />
+              </div>
+              <div>
+                <label for="fDia">Dia do Vencimento</label>
+                <input id="fDia" type="number" min="1" max="31" required placeholder="10" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div>
+                <label for="fForma">Forma de Pagamento</label>
+                <select id="fForma">
+                  <option value="PIX">Pix</option>
+                  <option value="BOLETO">Boleto</option>
+                  <option value="DEBITO_AUTO">Débito Automático</option>
+                  <option value="CARTAO">Cartão de Crédito</option>
+                </select>
+              </div>
+              <div>
+                <label for="fCarteira">Carteira Padrão</label>
+                <select id="fCarteira"><option value="">Selecionar depois</option></select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div>
+                <label for="fResp">Responsável</label>
+                <select id="fResp"><option value="">Casal</option></select>
+              </div>
+              <div>
+                <label for="fAntec">Alertar quantos dias antes?</label>
+                <input id="fAntec" type="number" min="0" max="15" value="3" />
+              </div>
+            </div>
+            <label class="check-row">
+              <input id="fExato" type="checkbox" checked />
+              Valor exato todo mês (desmarque para contas variáveis como Energia/Água)
+            </label>
+            <button class="btn-primary" type="submit">Salvar Custo Fixo</button>
+            <div id="fMsg"></div>
           </form>
         </div>
 
@@ -299,7 +416,7 @@
         </div>
       </section>
 
-      <!-- ABA 4: J.A.R.V.I.S. (DIRETRIZES E PERFIL) -->
+      <!-- ABA 4: J.A.R.V.I.S. (DIRETRIZES, APARÊNCIA E PERFIL) -->
       <section id="tab-jarvis" class="tab hidden">
         <div class="card">
           <h2>Diretrizes Ativas (Constituição Editável)</h2>
@@ -320,15 +437,42 @@
               </div>
               <div>
                 <label for="dChave">Chave da Regra</label>
-                <input id="dChave" required placeholder="Ex: PISO_RESERVA_MESES" />
+                <input id="dChave" required placeholder="Ex: PISO_RESERVA_6M" />
               </div>
             </div>
             <label for="dNum">Valor Numérico de Referência (opcional)</label>
-            <input id="dNum" type="number" step="0.01" placeholder="Ex: 6 ou 12837" />
+            <input id="dNum" type="number" step="0.01" placeholder="Ex: 12980.94" />
             <label for="dTexto">Regra / Premissa</label>
             <textarea id="dTexto" required placeholder="Ex: Priorizar liquidez diária até atingir 6 meses de custo essencial."></textarea>
             <button class="btn-primary" type="submit">Ativar Diretriz</button>
             <div id="dMsg"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Aparência Personalizada (Só no Meu Perfil)</h2>
+          <form id="temaForm">
+            <div class="row-2">
+              <div>
+                <label for="uiTema">Paleta de Fundo</label>
+                <select id="uiTema">
+                  <option value="jarvis-dark">J.A.R.V.I.S. Escuro (Padrão)</option>
+                  <option value="botanico-claro">Botânico Claro (Suave)</option>
+                  <option value="areia-claro">Areia & Terracota (Claro)</option>
+                  <option value="noite-ametista">Noite Ametista (Escuro)</option>
+                </select>
+              </div>
+              <div>
+                <label for="uiAccent">Cor dos Botões (Opcional)</label>
+                <input id="uiAccent" type="color" value="#3b82f6" />
+              </div>
+            </div>
+            <label class="check-row">
+              <input id="uiUsarAccent" type="checkbox" />
+              Usar cor personalizada acima (desmarcado = cor padrão da paleta)
+            </label>
+            <button class="btn-primary" type="submit">Salvar Aparência</button>
+            <div id="tMsg"></div>
           </form>
         </div>
 
@@ -363,37 +507,63 @@
     const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
     let currentProfile = null;
+    let usuariosCache = [];
     let carteirasCache = [];
+    let radarCache = [];
+    let fluxoCache = [];
     let fluxoChartInstance = null;
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
+    // Aplica tema em cache instantaneamente para evitar "piscar" ao abrir
+    function applyTheme(prefs = {}) {
+      const tema = prefs.tema || 'jarvis-dark';
+      document.documentElement.setAttribute('data-theme', tema);
+      if (prefs.accent) document.documentElement.style.setProperty('--accent-light', prefs.accent);
+      else document.documentElement.style.removeProperty('--accent-light');
+
+      const surf = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && surf) meta.setAttribute('content', surf);
+      localStorage.setItem('jarvis_theme_cache', JSON.stringify(prefs));
+      if (fluxoCache.length) renderFluxoChart(fluxoCache);
+    }
+    try {
+      const cached = JSON.parse(localStorage.getItem('jarvis_theme_cache') || '{}');
+      if (cached.tema) applyTheme(cached);
+    } catch {}
+
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const todayISO = () => {
       const d = new Date();
       return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    };
+    const parseMoney = (s) => {
+      const clean = String(s ?? '').trim().replace(/R\$\s?/i, '');
+      if (!clean) return NaN;
+      return parseFloat(clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean);
     };
     const monthLabel = (iso) => {
       const [y, m] = iso.split('-');
       const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
       return `${nomes[parseInt(m, 10) - 1]}/${y.slice(2)}`;
     };
+    const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
     const showMsg = (id, text, ok = true) => {
       const el = document.getElementById(id);
       el.className = `msg ${ok ? 'msg-ok' : 'msg-err'}`;
       el.textContent = text;
     };
 
-    // === NAVEGAÇÃO ===
+    function switchTab(tabName) {
+      document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== `tab-${tabName}`));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     document.querySelectorAll('nav button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('nav button').forEach((b) => b.classList.remove('active'));
-        document.querySelectorAll('.tab').forEach((t) => t.classList.add('hidden'));
-        btn.classList.add('active');
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
-      });
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
     // === AUTENTICAÇÃO ===
@@ -405,6 +575,7 @@
         document.getElementById('lData').value = todayISO();
         await loadAll(session.user);
       } else {
+        document.getElementById('loginView').classList.add('hidden'); // garante reset
         document.getElementById('loginView').classList.remove('hidden');
         document.getElementById('appShell').classList.add('hidden');
       }
@@ -427,17 +598,10 @@
 
     // === CARGA PRINCIPAL ===
     async function loadAll(authUser) {
-      const { data: profile } = await db.from('usuarios').select('*').eq('auth_user_id', authUser.id).maybeSingle();
-      currentProfile = profile;
-      document.getElementById('userNameLabel').textContent = profile ? profile.nome : authUser.email;
-      document.getElementById('profileWarning').classList.toggle('hidden', !!profile);
-      if (profile) {
-        document.getElementById('pTom').value = profile.tom_ia || '';
-        document.getElementById('pFoco').value = profile.foco_alertas || '';
-      }
-
-      const [saldosRes, metasRes, diasRes, fluxoRes, recentRes, dirRes] = await Promise.all([
+      const [usersRes, saldosRes, radarRes, metasRes, diasRes, fluxoRes, recentRes, dirRes] = await Promise.all([
+        db.from('usuarios').select('*').order('nome', { ascending: true }),
         db.from('vw_saldos_e_limites').select('*').order('ordem_exibicao', { ascending: true }),
+        db.from('vw_radar_vencimentos').select('*'),
         db.from('vw_painel_metas_mes').select('*').order('pct_consumido', { ascending: false }),
         db.from('vw_dias_no_plano').select('*').maybeSingle(),
         db.from('vw_fluxo_mensal_carteiras').select('*').order('mes_fatura', { ascending: true }),
@@ -445,14 +609,41 @@
         db.from('diretrizes_jarvis').select('*').eq('ativa', true).order('atualizado_em', { ascending: false })
       ]);
 
+      usuariosCache = usersRes.data || [];
+      currentProfile = usuariosCache.find((u) => u.auth_user_id === authUser.id) || null;
+      document.getElementById('userNameLabel').textContent = currentProfile ? currentProfile.nome : authUser.email;
+      document.getElementById('profileWarning').classList.toggle('hidden', !!currentProfile);
+
+      if (currentProfile) {
+        document.getElementById('pTom').value = currentProfile.tom_ia || '';
+        document.getElementById('pFoco').value = currentProfile.foco_alertas || '';
+        const prefs = currentProfile.preferencias_ui || { tema: 'jarvis-dark', accent: '' };
+        document.getElementById('uiTema').value = prefs.tema || 'jarvis-dark';
+        document.getElementById('uiUsarAccent').checked = !!prefs.accent;
+        if (prefs.accent) document.getElementById('uiAccent').value = prefs.accent;
+        applyTheme(prefs);
+      }
+
       carteirasCache = saldosRes.data || [];
-      renderKPIs(carteirasCache, fluxoRes.data || [], diasRes.data);
+      radarCache = radarRes.data || [];
+      fluxoCache = fluxoRes.data || [];
+
+      populateUserSelects(usuariosCache);
+      populateWalletSelects(carteirasCache);
+      renderKPIs(carteirasCache, fluxoCache, diasRes.data);
+      renderRadar(radarCache);
       renderMetas(metasRes.data || []);
-      renderFluxoChart(fluxoRes.data || []);
+      renderFluxoChart(fluxoCache);
       renderRecent(recentRes.data || []);
       renderCarteiras(carteirasCache);
-      populateWalletSelects(carteirasCache);
       renderDiretrizes(dirRes.data || []);
+    }
+
+    function populateUserSelects(users) {
+      const opts = '<option value="">Conjunta / Casal</option>' +
+        users.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('');
+      document.getElementById('cTitular').innerHTML = opts;
+      document.getElementById('fResp').innerHTML = opts;
     }
 
     function renderKPIs(saldos, fluxo, diasData) {
@@ -470,6 +661,79 @@
       const dias = diasData ? Number(diasData.dias_no_plano_atual || 0) : 0;
       document.getElementById('diasPlanoBadge').textContent = `${dias} ${dias === 1 ? 'dia' : 'dias'} no plano`;
     }
+
+    function renderRadar(items) {
+      const box = document.getElementById('radarContainer');
+      if (!items.length) {
+        box.innerHTML = '<p class="item-sub">Cadastre seus custos fixos na aba Carteiras (as faturas de cartões entram automaticamente).</p>';
+        return;
+      }
+      const bMap = {
+        ATRASADO: ['b-danger', 'Atrasado'],
+        ALERTA: ['b-warn', 'Vence em breve'],
+        NO_PRAZO: ['b-free', 'No prazo'],
+        PAGO: ['b-ok', 'Pago']
+      };
+      box.innerHTML = items.map((r) => {
+        const [bClass, bText] = bMap[r.status_vencimento] || ['b-free', r.status_vencimento];
+        const diaTxt = r.pago_mes ? 'Quitado no mês'
+          : r.dias_restantes < 0 ? `${Math.abs(r.dias_restantes)}d atraso`
+          : r.dias_restantes === 0 ? 'Vence hoje'
+          : `em ${r.dias_restantes}d`;
+        const acaoBtn = r.pago_mes ? ''
+          : r.origem_tipo === 'CUSTO_FIXO'
+            ? `<button class="btn-ok" onclick="pagarFixo('${r.origem_id}')">Pagar</button>`
+            : `<button class="btn-warn" onclick="prepararPgtoFatura('${r.origem_id}')">Lançar Pgto</button>`;
+        const aprox = r.valor_exato ? '' : '≈ ';
+        return `
+          <div class="list-item">
+            <div>
+              <div class="item-title">${esc(r.titulo)} <span class="badge ${bClass}">${bText}</span></div>
+              <div class="item-sub">Vence ${brDate(r.data_vencimento)} (${diaTxt}) · ${esc(r.forma_pagamento)}${r.carteira_padrao ? ' · ' + esc(r.carteira_padrao) : ''}</div>
+            </div>
+            <div class="actions-col">
+              <strong style="font-size:0.9rem">${aprox}${brl.format(r.valor_previsto)}</strong>
+              ${acaoBtn}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    window.pagarFixo = async (origemId) => {
+      if (!currentProfile) return alert('Vincule seu usuário em public.usuarios primeiro.');
+      const item = radarCache.find((r) => r.origem_id === origemId && r.origem_tipo === 'CUSTO_FIXO');
+      if (!item) return;
+      const raw = prompt(`Valor efetivamente pago em "${item.titulo}" (R$):`, Number(item.valor_previsto).toFixed(2).replace('.', ','));
+      if (raw === null) return;
+      const val = parseMoney(raw);
+      if (!val || val <= 0) return alert('Valor inválido.');
+
+      // Se a conta não tem carteira padrão definida, tenta usar a 1ª CONTA ativa
+      const fallbackConta = !item.carteira_padrao ? (carteirasCache.find((c) => c.tipo === 'CONTA')?.id || null) : null;
+      const { error } = await db.rpc('pagar_compromisso_fixo', {
+        p_usuario_id: currentProfile.id,
+        p_compromisso_id: origemId,
+        p_valor_pago: val,
+        p_carteira_id: fallbackConta,
+        p_data_pagamento: todayISO()
+      });
+      if (error) alert(`Erro ao dar baixa: ${error.message}`);
+      else initSession();
+    };
+
+    window.prepararPgtoFatura = (cartaoId) => {
+      const item = radarCache.find((r) => r.origem_id === cartaoId && r.origem_tipo === 'FATURA_CARTAO');
+      if (!item) return;
+      const contaOrigem = carteirasCache.find((c) => c.tipo === 'CONTA');
+      document.getElementById('lTipo').value = 'PAGAMENTO_FATURA';
+      if (contaOrigem) document.getElementById('lCarteira').value = contaOrigem.id;
+      document.getElementById('lDestino').value = cartaoId;
+      document.getElementById('lValor').value = Number(item.valor_previsto).toFixed(2);
+      document.getElementById('lCategoria').value = 'Fatura';
+      document.getElementById('lDesc').value = item.titulo;
+      toggleLancFields();
+      switchTab('lancar');
+    };
 
     function renderMetas(metas) {
       const box = document.getElementById('metasContainer');
@@ -507,6 +771,10 @@
         else porMes[f.mes_fatura].contaVa += Number(f.total_despesas || 0);
       });
       const meses = Object.keys(porMes).sort().slice(0, 6);
+      const styles = getComputedStyle(document.documentElement);
+      const mutedColor = styles.getPropertyValue('--muted').trim() || '#94a3b8';
+      const gridColor = styles.getPropertyValue('--border').trim() || '#334155';
+
       const ctx = document.getElementById('fluxoChart');
       if (fluxoChartInstance) fluxoChartInstance.destroy();
       fluxoChartInstance = new Chart(ctx, {
@@ -520,10 +788,10 @@
         },
         options: {
           responsive: true,
-          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          plugins: { legend: { labels: { color: mutedColor, font: { size: 11 } } } },
           scales: {
-            x: { stacked: true, ticks: { color: '#94a3b8' }, grid: { display: false } },
-            y: { stacked: true, ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+            x: { stacked: true, ticks: { color: mutedColor }, grid: { display: false } },
+            y: { stacked: true, ticks: { color: mutedColor }, grid: { color: gridColor } }
           }
         }
       });
@@ -537,15 +805,16 @@
       }
       box.innerHTML = items.map((i) => {
         const parc = i.total_parcelas > 1 ? ` (${i.parcela_atual}/${i.total_parcelas})` : '';
-        const sinal = i.tipo === 'RECEITA' ? '+' : '-';
-        const cor = i.tipo === 'RECEITA' ? 'var(--ok)' : 'var(--text)';
+        const entrada = ['RECEITA', 'RENDIMENTO'].includes(i.tipo);
+        const sinal = entrada ? '+' : '-';
+        const cor = entrada ? 'var(--ok)' : 'var(--text)';
         return `
           <div class="list-item">
             <div>
               <div class="item-title">${esc(i.categoria)}${parc} ${i.descricao ? '· ' + esc(i.descricao) : ''}</div>
-              <div class="item-sub">${i.data_compra.split('-').reverse().join('/')} · ${esc(i.carteiras?.nome || '')} · ${esc(i.tipo)}</div>
+              <div class="item-sub">${brDate(i.data_compra)} · ${esc(i.carteiras?.nome || '')} · ${esc(i.tipo)}</div>
             </div>
-            <div style="text-align:right">
+            <div class="actions-col">
               <div style="font-weight:700;color:${cor}">${sinal} ${brl.format(i.valor)}</div>
               <button class="btn-danger" onclick="deleteLanc('${i.id}', '${i.grupo_parcelamento || ''}', ${i.total_parcelas})">Excluir</button>
             </div>
@@ -568,19 +837,63 @@
         return;
       }
       box.innerHTML = list.map((c) => {
+        const titularBadge = c.titular_nome ? `<span class="badge b-ok">${esc(c.titular_nome)}</span>` : '';
+        const taxaBadge = c.indexador && c.taxa_contratada
+          ? `<span class="badge b-warn">${c.taxa_contratada}% ${esc(c.indexador)}</span>`
+          : '';
+        let tetoInfo = '';
+        if (c.teto_promocional) {
+          const pct = Number(c.pct_teto_promocional || 0);
+          const bTeto = pct >= 90 ? 'b-warn' : 'b-free';
+          tetoInfo = ` · <span class="badge ${bTeto}">${pct}% do teto (${brl.format(c.teto_promocional)})</span>`;
+        }
         const info = c.tipo === 'CREDITO'
-          ? `Disp.: ${brl.format(c.limite_disponivel)} / Limite: ${brl.format(c.limite_credito)} · Fecha dia ${c.dia_fechamento || '-'} · Vence dia ${c.dia_vencimento || '-'}`
-          : `Saldo disponível: <strong>${brl.format(c.saldo_disponivel)}</strong> · Liquidez ${esc(c.liquidez)}`;
+          ? `Disp.: <strong>${brl.format(c.limite_disponivel)}</strong> / Limite: ${brl.format(c.limite_credito)} · Fecha dia ${c.dia_fechamento || '-'} · Vence dia ${c.dia_vencimento || '-'}`
+          : `Saldo: <strong>${brl.format(c.saldo_disponivel)}</strong> · Liquidez ${esc(c.liquidez)}${tetoInfo}`;
+        const conciliarBtn = c.tipo !== 'CREDITO'
+          ? `<button class="btn-ok" onclick="conciliarSaldo('${c.id}')">Conciliar</button>`
+          : '';
         return `
           <div class="list-item">
             <div>
-              <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span></div>
+              <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span> ${titularBadge} ${taxaBadge}</div>
               <div class="item-sub">${esc(c.tipo)} · ${info}</div>
             </div>
-            <button class="btn-danger" onclick="arquivarCarteira('${c.id}')">Arquivar</button>
+            <div class="actions-row">
+              ${conciliarBtn}
+              <button class="btn-danger" onclick="arquivarCarteira('${c.id}')">Arquivar</button>
+            </div>
           </div>`;
       }).join('');
     }
+
+    window.conciliarSaldo = async (id) => {
+      if (!currentProfile) return alert('Vincule seu usuário em public.usuarios primeiro.');
+      const c = carteirasCache.find((x) => x.id === id);
+      if (!c) return;
+      const raw = prompt(
+        `Saldo líquido atual que aparece no app (${c.instituicao} — ${c.nome})?\nSaldo no J.A.R.V.I.S.: ${brl.format(c.saldo_disponivel)}`,
+        Number(c.saldo_disponivel || 0).toFixed(2).replace('.', ',')
+      );
+      if (raw === null) return;
+      const real = parseMoney(raw);
+      if (isNaN(real) || real < 0) return alert('Valor inválido.');
+
+      const { data: diff, error } = await db.rpc('conciliar_saldo_carteira', {
+        p_usuario_id: currentProfile.id,
+        p_carteira_id: id,
+        p_saldo_real: real,
+        p_data: todayISO()
+      });
+      if (error) alert(`Erro na conciliação: ${error.message}`);
+      else {
+        const d = Number(diff || 0);
+        alert(d === 0 ? 'Saldo já estava 100% batido!'
+          : d > 0 ? `Rendimento líquido registrado: +${brl.format(d)}`
+          : `Ajuste registrado: ${brl.format(d)}`);
+        initSession();
+      }
+    };
 
     window.arquivarCarteira = async (id) => {
       if (!confirm('Arquivar esta carteira? O histórico de lançamentos será preservado.')) return;
@@ -592,6 +905,7 @@
       const opts = list.map((c) => `<option value="${c.id}" data-tipo="${c.tipo}">${esc(c.nome)} (${esc(c.instituicao)} · ${c.tipo})</option>`).join('');
       document.getElementById('lCarteira').innerHTML = opts || '<option value="">Cadastre uma carteira primeiro</option>';
       document.getElementById('lDestino').innerHTML = opts;
+      document.getElementById('fCarteira').innerHTML = '<option value="">Selecionar depois</option>' + opts;
       toggleLancFields();
     }
 
@@ -599,19 +913,19 @@
       const tipo = document.getElementById('lTipo').value;
       const sel = document.getElementById('lCarteira');
       const tipoCart = sel.options[sel.selectedIndex]?.dataset?.tipo;
-      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA'].includes(tipo);
+      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA', 'RESGATE'].includes(tipo);
       document.getElementById('destinoWrap').classList.toggle('hidden', !usaDestino);
       document.getElementById('parcelasWrap').classList.toggle('hidden', !(tipo === 'DESPESA' && tipoCart === 'CREDITO'));
     }
     document.getElementById('lTipo').addEventListener('change', toggleLancFields);
     document.getElementById('lCarteira').addEventListener('change', toggleLancFields);
 
-    // === SUBMIT: LANÇAMENTO VIA RPC ===
+    // === SUBMIT: LANÇAMENTO ===
     document.getElementById('lancamentoForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!currentProfile) return showMsg('lMsg', 'Vincule seu usuário em public.usuarios primeiro.', false);
       const tipo = document.getElementById('lTipo').value;
-      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA'].includes(tipo);
+      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA', 'RESGATE'].includes(tipo);
       const parcelas = document.getElementById('parcelasWrap').classList.contains('hidden') ? 1 : parseInt(document.getElementById('lParcelas').value || '1', 10);
 
       const { error } = await db.rpc('registrar_lancamento', {
@@ -639,21 +953,29 @@
 
     // === SUBMIT: NOVA CARTEIRA ===
     document.getElementById('cTipo').addEventListener('change', (e) => {
-      document.getElementById('creditoFields').classList.toggle('hidden', e.target.value !== 'CREDITO');
+      const t = e.target.value;
+      document.getElementById('creditoFields').classList.toggle('hidden', t !== 'CREDITO');
+      document.getElementById('investFields').classList.toggle('hidden', !['RESERVA', 'INVESTIMENTO'].includes(t));
     });
     document.getElementById('carteiraForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const tipo = document.getElementById('cTipo').value;
+      const isInv = ['RESERVA', 'INVESTIMENTO'].includes(tipo);
       const payload = {
         instituicao: document.getElementById('cInst').value.trim(),
         nome: document.getElementById('cNome').value.trim(),
         tipo,
+        titular_id: document.getElementById('cTitular').value || null,
         liquidez: document.getElementById('cLiq').value,
         saldo_inicial: parseFloat(document.getElementById('cSaldo').value || '0'),
         ordem_exibicao: parseInt(document.getElementById('cOrdem').value || '10', 10),
         limite_credito: tipo === 'CREDITO' ? parseFloat(document.getElementById('cLimite').value || '0') : null,
         dia_fechamento: tipo === 'CREDITO' ? parseInt(document.getElementById('cFech').value || '1', 10) : null,
-        dia_vencimento: tipo === 'CREDITO' ? parseInt(document.getElementById('cVenc').value || '10', 10) : null
+        dia_vencimento: tipo === 'CREDITO' ? parseInt(document.getElementById('cVenc').value || '10', 10) : null,
+        indexador: isInv ? (document.getElementById('cIndex').value || null) : null,
+        taxa_contratada: isInv && document.getElementById('cTaxa').value ? parseFloat(document.getElementById('cTaxa').value) : null,
+        teto_promocional: isInv && document.getElementById('cTeto').value ? parseFloat(document.getElementById('cTeto').value) : null,
+        liquidez_dias: isInv ? parseInt(document.getElementById('cLiqDias').value || '0', 10) : 0
       };
       const { error } = await db.from('carteiras').insert(payload);
       if (error) showMsg('cMsg', `Erro: ${error.message}`, false);
@@ -661,6 +983,29 @@
         showMsg('cMsg', 'Carteira cadastrada!');
         e.target.reset();
         document.getElementById('creditoFields').classList.add('hidden');
+        document.getElementById('investFields').classList.add('hidden');
+        initSession();
+      }
+    });
+
+    // === SUBMIT: NOVO CUSTO FIXO ===
+    document.getElementById('fixoForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { error } = await db.from('compromissos_fixos').insert({
+        titulo: document.getElementById('fTitulo').value.trim(),
+        categoria: document.getElementById('fCat').value.trim(),
+        valor_estimado: parseFloat(document.getElementById('fValor').value),
+        valor_exato: document.getElementById('fExato').checked,
+        dia_vencimento: parseInt(document.getElementById('fDia').value, 10),
+        forma_pagamento: document.getElementById('fForma').value,
+        carteira_padrao_id: document.getElementById('fCarteira').value || null,
+        responsavel_id: document.getElementById('fResp').value || null,
+        dias_antecedencia_alerta: parseInt(document.getElementById('fAntec').value || '3', 10)
+      });
+      if (error) showMsg('fMsg', `Erro: ${error.message}`, false);
+      else {
+        showMsg('fMsg', 'Custo fixo adicionado ao Radar!');
+        e.target.reset();
         initSession();
       }
     });
@@ -682,7 +1027,7 @@
       }
     });
 
-    // === DIRETRIZES (SCD TIPO 2) E PERFIL ===
+    // === DIRETRIZES, TEMA E PERFIL ===
     function renderDiretrizes(list) {
       const box = document.getElementById('diretrizesList');
       if (!list.length) {
@@ -719,6 +1064,19 @@
         e.target.reset();
         initSession();
       }
+    });
+
+    document.getElementById('temaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentProfile) return;
+      const prefs = {
+        tema: document.getElementById('uiTema').value,
+        accent: document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : ''
+      };
+      applyTheme(prefs);
+      const { error } = await db.from('usuarios').update({ preferencias_ui: prefs }).eq('id', currentProfile.id);
+      if (error) showMsg('tMsg', `Erro: ${error.message}`, false);
+      else showMsg('tMsg', 'Aparência salva no seu perfil!');
     });
 
     document.getElementById('perfilForm').addEventListener('submit', async (e) => {
