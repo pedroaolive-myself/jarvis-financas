@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1e293b" />
-  <title>J.A.R.V.I.S. Financeiro</title>
+  <title>J.A.R.V.I.S. & Conselho OS</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -15,6 +15,7 @@
       --accent: #27476e; --accent-light: #3b82f6; --text: #f1f5f9;
       --muted: #94a3b8; --border: #334155;
       --ok: #10b981; --warn: #f59e0b; --danger: #ef4444; --free: #38bdf8;
+      --agent-primary: #0ea5e9; --agent-glow: #38bdf8;
     }
     [data-theme="botanico-claro"] {
       --bg: #f4f6f2; --surface: #ffffff; --surface-2: #e7ece3;
@@ -56,7 +57,7 @@
     .kpi span { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
     .kpi strong { font-size: 1.08rem; }
     .kpi small { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.69rem; font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
     .b-ok { background: rgba(16,185,129,0.16); color: var(--ok); }
     .b-warn { background: rgba(245,158,11,0.16); color: var(--warn); }
     .b-danger { background: rgba(239,68,68,0.16); color: var(--danger); }
@@ -71,7 +72,7 @@
     .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
     .list-item:last-child { border-bottom: none; }
     .item-title { font-size: 0.87rem; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-    .item-sub { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.38; }
+    .item-sub { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
     .actions-col { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
     .actions-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -94,12 +95,34 @@
     .proj-table th { color: var(--muted); font-weight: 600; font-size: 0.72rem; }
     .proj-table td.num, .proj-table th.num { text-align: right; }
 
-    /* AGENT SELECTOR */
+    /* HUB DO CONSELHO & ATMOSFERA DINÂMICA */
     .agent-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
-    .agent-pill { text-align: left; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 11px; padding: 9px 10px; }
-    .agent-pill.active { border-color: var(--accent-light); box-shadow: inset 0 0 0 1px var(--accent-light); }
-    .agent-pill strong { display: block; font-size: 0.84rem; }
-    .agent-pill span { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+    .agent-pill { text-align: left; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-left-width: 4px; border-radius: 11px; padding: 9px 10px; transition: border-color 0.2s, box-shadow 0.2s, transform 0.12s; }
+    .agent-pill:active { transform: scale(0.98); }
+    .agent-pill.active { border-color: var(--pill-color, var(--accent-light)); box-shadow: 0 0 0 1px var(--pill-color, var(--accent-light)), 0 4px 16px -6px var(--pill-glow, transparent); }
+    .agent-pill strong { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; font-size: 0.82rem; }
+    .agent-pill > span { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+    .agent-pill-full { grid-column: 1 / -1; background: linear-gradient(90deg, rgba(212,175,55,0.12), rgba(14,165,233,0.12), rgba(16,185,129,0.10), rgba(239,68,68,0.10)); }
+
+    .ia-stage { position: relative; overflow: hidden; border-color: var(--agent-primary); box-shadow: 0 0 22px -12px var(--agent-glow); transition: border-color 0.3s, box-shadow 0.3s; }
+    .ia-laser-bar { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, transparent, var(--agent-primary), var(--agent-glow), var(--agent-primary), transparent); background-size: 220% 100%; animation: iaBeam 3.2s linear infinite; }
+    .ia-stage.anim-storm_wave .ia-laser-bar { animation-duration: 1.7s; }
+    .ia-stage.anim-aurora_gold .ia-laser-bar { animation-duration: 4.4s; }
+    .ia-stage.anim-council_prism .ia-laser-bar { background: linear-gradient(90deg, #d4af37, #0ea5e9, #10b981, #ef4444, #d4af37); background-size: 260% 100%; animation-duration: 3.6s; }
+    @keyframes iaBeam { 0% { background-position: 200% 0; } 100% { background-position: -20% 0; } }
+
+    .agent-identity { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .agent-avatar { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--agent-primary); box-shadow: 0 0 12px -3px var(--agent-glow); object-fit: cover; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.86rem; background: var(--surface-2); color: var(--text); flex-shrink: 0; overflow: hidden; }
+    .agent-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* DELIBERAÇÃO ESTRUTURADA DO CONSELHO */
+    .council-card { display: flex; flex-direction: column; gap: 8px; }
+    .council-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .opinion-box { background: var(--bg); border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px; padding: 9px 10px; font-size: 0.82rem; line-height: 1.45; }
+    .opinion-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .synthesis-box { background: linear-gradient(135deg, rgba(212,175,55,0.12), rgba(56,189,248,0.08)); border: 1px solid rgba(212,175,55,0.45); border-radius: 10px; padding: 10px 11px; font-size: 0.84rem; line-height: 1.48; }
+    .vote-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .vote-bar button { flex: 1; min-width: 92px; padding: 7px 9px; font-size: 0.76rem; }
 
     /* MENU DRAWER */
     .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.62); z-index: 40; display: flex; }
@@ -111,7 +134,7 @@
 
     /* MODALS */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; }
-    .modal-card { width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .modal-card { width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
     .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .modal-head h3 { margin: 0; font-size: 1rem; }
 
@@ -127,6 +150,7 @@
     button { cursor: pointer; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 600; font-size: 0.85rem; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--accent-light); color: #fff; width: 100%; margin-top: 12px; }
+    .btn-agent { background: var(--agent-primary); color: #fff; width: 100%; margin-top: 12px; }
     .btn-ghost { background: var(--surface-2); color: var(--text); padding: 6px 9px; font-size: 0.75rem; }
     .btn-ok { background: rgba(16,185,129,0.18); color: var(--ok); padding: 5px 9px; font-size: 0.73rem; }
     .btn-warn { background: rgba(245,158,11,0.18); color: var(--warn); padding: 5px 9px; font-size: 0.73rem; }
@@ -139,10 +163,10 @@
     /* CHAT & IA */
     .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .chip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 0.73rem; font-weight: 500; }
-    .chat-box { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; padding: 2px; }
+    .chat-box { max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; padding: 2px; }
     .bubble { padding: 11px 13px; border-radius: 12px; font-size: 0.85rem; line-height: 1.48; word-wrap: break-word; }
-    .bubble.user { background: var(--accent-light); color: #fff; align-self: flex-end; max-width: 88%; border-bottom-right-radius: 4px; }
-    .bubble.ai { background: var(--surface-2); color: var(--text); align-self: flex-start; max-width: 100%; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .bubble.user { background: var(--agent-primary); color: #fff; align-self: flex-end; max-width: 88%; border-bottom-right-radius: 4px; }
+    .bubble.ai { background: var(--surface-2); color: var(--text); align-self: flex-start; width: 100%; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
     .sources-wrap { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px; }
     .source-link { font-size: 0.72rem; color: var(--free); text-decoration: none; background: var(--bg); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border); vertical-align: middle; margin-right: 3px; }
@@ -159,7 +183,7 @@
   <section id="loginView" class="login-wrap">
     <div class="login-card">
       <h1>J.A.R.V.I.S.</h1>
-      <p>Acesso restrito ao sistema financeiro.</p>
+      <p>Acesso restrito ao sistema financeiro e Conselho de IAs.</p>
       <form id="loginForm">
         <label for="loginEmail">E-mail</label>
         <input id="loginEmail" type="email" required autocomplete="email" />
@@ -204,12 +228,13 @@
         <button class="drawer-btn" data-nav="fixos">📅 Custos Fixos & Metas Mensais</button>
         <button class="drawer-btn" data-nav="lancar">➕ Novo Lançamento / Leitor IA</button>
 
-        <div class="drawer-group">Patrimônio</div>
-        <button class="drawer-btn" data-nav="invest">📈 Dash de Investimentos & Projeção</button>
+        <div class="drawer-group" id="drawerGroupPatrimonio">Patrimônio</div>
+        <button class="drawer-btn" data-nav="invest" data-perm="investimentos">📈 Dash de Investimentos & Projeção</button>
 
         <div class="drawer-group">Central de IAs & Governança</div>
-        <button class="drawer-btn" data-nav="jarvis">🧠 IA da Vez, Chat & Radar Global</button>
-        <button class="drawer-btn" data-nav="diretrizes">📜 Diretrizes (Constituição)</button>
+        <button class="drawer-btn" data-nav="jarvis">🧠 Hub do Conselho, Chat & Radar</button>
+        <button class="drawer-btn" data-nav="governanca">⚖️ Código de Conduta & Auditoria</button>
+        <button class="drawer-btn" data-nav="diretrizes" data-perm="jarvis">📜 Diretrizes Financeiras</button>
 
         <div class="drawer-group">Personalização & Sistema</div>
         <button class="drawer-btn" data-nav="personalizacao">🎨 Aparência, Cores & Comunicação</button>
@@ -639,52 +664,54 @@
         </div>
       </section>
 
-      <!-- 7. CENTRAL DE IAS (IA DA VEZ + CHAT + RADAR GLOBAL) -->
+      <!-- 7. CENTRAL DE IAS (HUB DO CONSELHO + CHAT MULTIAGENTE + RADAR) -->
       <section id="tab-jarvis" class="tab hidden">
         <div class="card">
-          <h2>IA da Vez (Hub do Conselho)</h2>
-          <div class="agent-grid" id="agentSelector">
-            <button type="button" class="agent-pill active" data-agent="jarvis">
-              <strong>J.A.R.V.I.S. <span class="badge b-ok">Ativo</span></strong>
-              <span>Material, Caixa & Investimentos</span>
-            </button>
-            <button type="button" class="agent-pill" data-agent="athena">
-              <strong>A.T.H.E.N.A. <span class="badge b-free">Próximo</span></strong>
-              <span>Estratégia, Sabedoria & Direção</span>
-            </button>
-            <button type="button" class="agent-pill" data-agent="alfred">
-              <strong>A.L.F.R.E.D. <span class="badge b-free">Próximo</span></strong>
-              <span>Projetos Técnicos & Execução</span>
-            </button>
-            <button type="button" class="agent-pill" data-agent="poseidon">
-              <strong>P.O.S.E.I.D.O.N. <span class="badge b-warn">Sob Tutela</span></strong>
-              <span>Red Team & Teste de Estresse</span>
-            </button>
-          </div>
+          <h2>
+            IA da Vez (Hub do Conselho)
+            <button type="button" class="btn-ghost" onclick="switchTab('governanca')">⚖️ Código & Auditoria</button>
+          </h2>
+          <div class="agent-grid" id="agentSelector"></div>
           <div id="agentStatusNote" class="item-sub"></div>
         </div>
 
-        <div class="card">
-          <h2>Consultor J.A.R.V.I.S. <span class="badge b-ok">Gemini + BCB</span></h2>
-          <div class="chips">
-            <button type="button" class="chip" onclick="quickAsk('Faça um diagnóstico rápido da minha situação atual com base nas minhas carteiras e diretrizes e informe a taxa Selic atual.')">Diagnóstico + Selic</button>
-            <button type="button" class="chip" onclick="quickAsk('Analise meus cofrinhos, tetos promocionais e datas limite de taxa e diga onde direcionar o próximo aporte.')">Cofrinhos e Aportes</button>
-            <button type="button" class="chip" onclick="quickAsk('Quais vencimentos e faturas exigem atenção imediata frente ao saldo líquido em CONTA (sem misturar VA)?')">Raio-X de Caixa</button>
-          </div>
-          <div id="chatHistory" class="chat-box">
-            <div class="bubble ai">Sistemas conectados. Pergunte sobre seu caixa, viabilidade de compras, faturas ou oportunidades de investimento.</div>
-          </div>
+        <div id="iaStageCard" class="card ia-stage">
+          <div class="ia-laser-bar"></div>
+          <h2 style="margin-top:4px">
+            <div class="agent-identity">
+              <div id="stageAvatar" class="agent-avatar">J</div>
+              <div>
+                <div id="stageTitle">J.A.R.V.I.S.</div>
+                <div id="stageSubtitle" class="item-sub" style="margin:0">Material, Caixa & BCB</div>
+              </div>
+            </div>
+            <div class="actions-row">
+              <button type="button" class="btn-ghost" id="btnNewSession" title="Inicia nova sessão sem apagar auditoria">+ Nova Sessão</button>
+            </div>
+          </h2>
+
+          <div id="stageChips" class="chips"></div>
+          <div id="chatHistory" class="chat-box"></div>
+
           <form id="chatForm">
-            <textarea id="chatInput" placeholder="Ex: Vale comprar uma máquina de lavar de R$ 1.800 em 10x agora ou esperar?"></textarea>
-            <label class="check-row">
+            <textarea id="chatInput" placeholder="Digite sua mensagem..."></textarea>
+
+            <label id="poseidonForceWrap" class="check-row hidden">
+              <input id="chatForcePoseidon" type="checkbox" />
+              Exigir entrada de P.O.S.E.I.D.O.N. (teste de estresse / Pre-Mortem obrigatório)
+            </label>
+
+            <label id="chatBuscaWrap" class="check-row">
               <input id="chatBusca" type="checkbox" />
               Busca Google na web (opcional · requer Tier 1; Selic/CDI/IPCA já vêm grátis do BCB)
             </label>
-            <button class="btn-primary" id="btnChatSend" type="submit">Consultar J.A.R.V.I.S.</button>
+
+            <button class="btn-agent" id="btnChatSend" type="submit">Enviar para J.A.R.V.I.S.</button>
           </form>
         </div>
 
-        <div class="card">
+        <!-- RADAR GLOBAL (VISÍVEL QUANDO J.A.R.V.I.S. ESTÁ ATIVO E PERMITIDO) -->
+        <div id="radarGlobalCard" class="card">
           <h2>Radar Global de Oportunidades <span class="badge b-warn">Investimentos & Produtos</span></h2>
           <div id="prioList" style="margin-bottom:10px"></div>
           <form id="radarForm">
@@ -723,10 +750,54 @@
         </div>
       </section>
 
-      <!-- 8. DIRETRIZES (CONSTITUIÇÃO EDITÁVEL) -->
+      <!-- 8. NOVA TELA: CÓDIGO DE CONDUTA, CONFIGURAÇÃO DE AGENTES & AUDITORIA -->
+      <section id="tab-governanca" class="tab hidden">
+        <div class="card">
+          <h2>
+            ⚖️ Código de Conduta do Conselho
+            <button type="button" class="btn-ok" id="btnNewClause">+ Nova Cláusula</button>
+          </h2>
+          <p class="item-sub" style="margin:0 0 10px">Toda alteração salva aqui passa a valer imediatamente na próxima resposta dos 4 agentes e do Conselho.</p>
+          <div id="codigoCondutaList"><p class="item-sub">Carregando cláusulas...</p></div>
+        </div>
+
+        <div class="card">
+          <h2>🤖 Identidade, Cores, Avatares & Gatilhos (Back-End)</h2>
+          <p class="item-sub" style="margin:0 0 10px">Configure palavra de ativação, cores luminosas, avatar 2D/3D, voz e prompt direto no banco de dados.</p>
+          <div id="agentesConfigList"><p class="item-sub">Carregando agentes...</p></div>
+        </div>
+
+        <div class="card">
+          <h2>📜 Auditoria de Deliberações & Memória</h2>
+          <div class="row-2" style="margin-bottom:8px">
+            <div>
+              <label for="audFilterModo">Modo</label>
+              <select id="audFilterModo">
+                <option value="">Todos</option>
+                <option value="CONSELHO">Apenas Conselho Completo</option>
+                <option value="INDIVIDUAL">Consultas Individuais</option>
+              </select>
+            </div>
+            <div>
+              <label for="audFilterAgente">Agente</label>
+              <select id="audFilterAgente">
+                <option value="">Todos</option>
+                <option value="conselho">Conselho</option>
+                <option value="athena">A.T.H.E.N.A.</option>
+                <option value="jarvis">J.A.R.V.I.S.</option>
+                <option value="alfred">A.L.F.R.E.D.</option>
+                <option value="poseidon">P.O.S.E.I.D.O.N.</option>
+              </select>
+            </div>
+          </div>
+          <div id="auditoriaList"><p class="item-sub">Nenhuma deliberação registrada ainda.</p></div>
+        </div>
+      </section>
+
+      <!-- 9. DIRETRIZES FINANCEIRAS -->
       <section id="tab-diretrizes" class="tab hidden">
         <div class="card">
-          <h2>Diretrizes Ativas (Constituição Editável)</h2>
+          <h2>Diretrizes Financeiras Ativas</h2>
           <div id="diretrizesList"><p class="item-sub">Nenhuma diretriz ativa ainda.</p></div>
         </div>
 
@@ -757,7 +828,7 @@
         </div>
       </section>
 
-      <!-- 9. PERSONALIZAÇÃO (CORES, PALETAS E PERFIL DE COMUNICAÇÃO) -->
+      <!-- 10. PERSONALIZAÇÃO (CORES, PALETAS E PERFIL DE COMUNICAÇÃO) -->
       <section id="tab-personalizacao" class="tab hidden">
         <div class="card">
           <h2>Estúdio de Paletas (Sem Código)</h2>
@@ -823,16 +894,95 @@
         </div>
       </section>
 
-      <!-- 10. PERMISSÕES & TITULARES -->
+      <!-- 11. PERMISSÕES & TITULARES -->
       <section id="tab-permissoes" class="tab hidden">
         <div class="card">
           <h2>Permissões de Acesso & Módulos por Titular</h2>
-          <p class="item-sub" style="margin:0 0 10px">Defina quais agentes e módulos do Hub ficam liberados para cada perfil autenticado no banco.</p>
+          <p class="item-sub" style="margin:0 0 10px">Os itens desmarcados ficam efetivamente ocultos na interface e bloqueados no servidor para aquele login.</p>
           <div id="permissoesList"><p class="item-sub">Carregando usuários...</p></div>
           <div id="permMsg"></div>
         </div>
       </section>
     </main>
+
+    <!-- MODAL: EDITAR / NOVA CLÁUSULA DO CÓDIGO DE CONDUTA -->
+    <div id="clauseModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="clauseModalTitle">Cláusula do Código de Conduta</h3>
+          <button class="btn-ghost" onclick="closeModal('clauseModal')">✕</button>
+        </div>
+        <form id="clauseForm">
+          <input type="hidden" id="clId" />
+          <div class="row-2">
+            <div><label for="clOrdem">Ordem (#)</label><input id="clOrdem" type="number" min="1" max="99" value="10" required /></div>
+            <div>
+              <label for="clEscopo">Escopo</label>
+              <select id="clEscopo">
+                <option value="GLOBAL">GLOBAL (Todos)</option>
+                <option value="ATHENA">ATHENA</option>
+                <option value="JARVIS">JARVIS</option>
+                <option value="ALFRED">ALFRED</option>
+                <option value="POSEIDON">POSEIDON</option>
+              </select>
+            </div>
+          </div>
+          <label for="clTitulo">Título da Cláusula</label>
+          <input id="clTitulo" required placeholder="Ex: Soberania Humana Absoluta" />
+          <label for="clTexto">Texto da Cláusula</label>
+          <textarea id="clTexto" rows="4" required placeholder="Redação clara e verificável da regra..."></textarea>
+          <label class="check-row"><input id="clPetrea" type="checkbox" /> Cláusula Pétrea (núcleo inviolável)</label>
+          <label class="check-row"><input id="clAtiva" type="checkbox" checked /> Cláusula Ativa</label>
+          <button class="btn-primary" type="submit">Salvar Cláusula</button>
+          <div id="clMsg"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: EDITAR CONFIGURAÇÃO DO AGENTE NO BACK-END -->
+    <div id="agentModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="agentModalTitle">Configurar Agente</h3>
+          <button class="btn-ghost" onclick="closeModal('agentModal')">✕</button>
+        </div>
+        <form id="agentConfigForm">
+          <input type="hidden" id="agSlug" />
+          <div class="row-2">
+            <div><label for="agPalavra">Palavra de Ativação (Voz)</label><input id="agPalavra" required /></div>
+            <div>
+              <label for="agAnim">Estilo de Animação</label>
+              <select id="agAnim">
+                <option value="pulse_ring">Pulse Ring</option>
+                <option value="aurora_gold">Aurora Gold</option>
+                <option value="grid_scan">Grid Scan</option>
+                <option value="storm_wave">Storm Wave</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div><label for="agCorPrim">Cor Primária</label><input id="agCorPrim" type="color" /></div>
+            <div><label for="agCorGlow">Cor de Brilho (Glow)</label><input id="agCorGlow" type="color" /></div>
+          </div>
+          <label for="agAvatar2d">URL Avatar 2D (PNG/SVG/WEBP)</label>
+          <input id="agAvatar2d" type="url" placeholder="https://..." />
+          <label for="agAvatar3d">URL Avatar 3D (.glb — fase 3D)</label>
+          <input id="agAvatar3d" type="url" placeholder="https://..." />
+          <div class="row-2">
+            <div><label for="agVozTom">Tom de Voz</label><input id="agVozTom" placeholder="Ex: sereno, firme e nobre" /></div>
+            <div><label for="agVozVel">Velocidade Voz</label><input id="agVozVel" type="number" step="0.02" min="0.6" max="1.5" value="1.0" /></div>
+          </div>
+          <label for="agChimeUrl">URL do Sinal Sonoro / Chime (opcional)</label>
+          <input id="agChimeUrl" type="url" placeholder="https://..." />
+          <label for="agDominio">Domínio / Jurisdição</label>
+          <input id="agDominio" required />
+          <label for="agPrompt">System Prompt (Personalidade & Regras)</label>
+          <textarea id="agPrompt" rows="6" required></textarea>
+          <button class="btn-primary" type="submit">Salvar Agente no Back-End</button>
+          <div id="agMsg"></div>
+        </form>
+      </div>
+    </div>
 
     <!-- MODAL: EDITAR CARTEIRA -->
     <div id="editWalletModal" class="modal-backdrop hidden">
@@ -926,11 +1076,11 @@
     </div>
 
     <!-- BARRA DE NAVEGAÇÃO INFERIOR -->
-    <nav>
+    <nav id="bottomNav">
       <button class="active" data-tab="painel"><span class="ico">📊</span>Painel</button>
-      <button data-tab="invest"><span class="ico">📈</span>Invest.</button>
+      <button data-tab="invest" data-perm="investimentos"><span class="ico">📈</span>Invest.</button>
       <button data-tab="lancar"><span class="ico">➕</span>Lançar</button>
-      <button data-tab="jarvis"><span class="ico">🧠</span>IA</button>
+      <button data-tab="jarvis"><span class="ico">🧠</span>Conselho</button>
       <button id="navMenuBtn" type="button"><span class="ico">☰</span>Menu</button>
     </nav>
   </div>
@@ -957,6 +1107,49 @@
       { nome: 'Neutro', cor: '#475569' }
     ];
 
+    const AGENT_CHIPS = {
+      jarvis: [
+        { label: 'Diagnóstico + Selic', msg: 'Faça um diagnóstico rápido da minha situação atual com base nas minhas carteiras e diretrizes e informe a taxa Selic atual.' },
+        { label: 'Cofrinhos e Aportes', msg: 'Analise meus cofrinhos, tetos promocionais e datas limite de taxa e diga onde direcionar o próximo aporte.' },
+        { label: 'Raio-X de Caixa', msg: 'Quais vencimentos e faturas exigem atenção imediata frente ao saldo líquido em CONTA (sem misturar VA)?' }
+      ],
+      athena: [
+        { label: '⚖️ Revisar Código de Conduta', msg: 'A.T.H.E.N.A., vamos revisar cláusula por cláusula o nosso Código de Conduta vigente. Aponte lacunas, ambiguidades, riscos de conflito entre os agentes e sugira redações mais sólidas para lapidarmos juntos.' },
+        { label: 'Priorizar Energia & Projetos', msg: 'A.T.H.E.N.A., avalie minha alocação atual de tempo e energia entre carreira, casamento, finanças e a construção do Conselho. Onde estou dispersando foco?' },
+        { label: 'Auditar Meus Vieses', msg: 'A.T.H.E.N.A., conduza uma breve auditoria estratégica dos meus principais riscos de decisão neste trimestre e me faça 3 perguntas difíceis.' }
+      ],
+      alfred: [
+        { label: 'Estruturar Escopo Técnico', msg: 'A.L.F.R.E.D., preciso estruturar o escopo técnico, entregáveis e critérios de aceite de um projeto (sem dados sensíveis reais). Quais informações mínimas você precisa?' },
+        { label: 'Revisar SQL / DAX / Python', msg: 'A.L.F.R.E.D., prepare-se para revisar uma lógica técnica anonimizada de banco de dados / BI com foco em performance, clareza e auditabilidade.' },
+        { label: 'Checklist de Entrega', msg: 'A.L.F.R.E.D., monte um checklist objetivo de validação pré-entrega para um pipeline analítico corporativo.' }
+      ],
+      poseidon: [
+        { label: 'Teste Pre-Mortem', msg: 'P.O.S.E.I.D.O.N., imagine que meu plano atual de construir este ecossistema pessoal de IAs fracassou daqui a 6 meses. Quais foram as 5 causas mais prováveis da ruína?' },
+        { label: 'Expor Contradições', msg: 'P.O.S.E.I.D.O.N., procure contradições lógicas ou excesso de otimismo na forma como estou estruturando a governança do Conselho.' },
+        { label: 'Onde Isso Pode Quebrar?', msg: 'P.O.S.E.I.D.O.N., aponte os gargalos técnicos, financeiros ou comportamentais que ainda não estou vendo.' }
+      ],
+      conselho: [
+        { label: 'Deliberar Decisão Estratégica', msg: 'Conselho, preciso deliberar sobre a prioridade dos próximos 30 dias: focar 100% em consolidação financeira/casamento ou acelerar a fase de comandos de voz com fones de ouvido?' },
+        { label: 'Tempo vs. Caixa', msg: 'Conselho, avaliem se vale investir tempo e recurso agora em automação de voz no Android ou aguardar fechar as metas financeiras de dezembro.' },
+        { label: 'Testar Governança', msg: 'Conselho, façam uma simulação de deliberação sobre como calibrar o equilíbrio entre autonomia das IAs e controle humano no dia a dia.' }
+      ]
+    };
+
+    const AGENT_PLACEHOLDERS = {
+      jarvis: 'Ex: Vale comprar um equipamento de R$ 1.800 em 10x agora ou esperar?',
+      athena: 'Ex: Vamos lapidar a cláusula 1 do Código de Conduta / Qual habilidade devo priorizar agora?',
+      alfred: 'Ex: Preciso modelar uma consulta SQL anonimizada para atribuir leads a faturamento...',
+      poseidon: 'Ex: Ataque minha premissa de que consigo manter esse ritmo sem desgaste...',
+      conselho: 'Descreva a decisão ou dilema para os 4 agentes deliberarem e submeterem ao seu voto...'
+    };
+
+    const AGENT_FALLBACKS = [
+      { slug: 'jarvis', nome: 'J.A.R.V.I.S.', acronimo: 'Jurisdição Automatizada, Rentável, Valorativa, Integrada e Segura', dominio: 'Material, Caixa & Investimentos', nivel_desempate: 2, palavra_ativacao: 'jarvis', visual_config: { cor_primaria: '#0ea5e9', cor_glow: '#38bdf8', animacao: 'pulse_ring', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'polido e preciso', velocidade: 1.0, chime_url: '' } },
+      { slug: 'athena', nome: 'A.T.H.E.N.A.', acronimo: 'Arquitetura Teórica, Heurística, Estratégica, Norteadora e Aprofundada', dominio: 'Estratégia, Sabedoria & Presidência', nivel_desempate: 1, palavra_ativacao: 'athena', visual_config: { cor_primaria: '#d4af37', cor_glow: '#60a5fa', animacao: 'aurora_gold', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'sereno e firme', velocidade: 0.96, chime_url: '' } },
+      { slug: 'alfred', nome: 'A.L.F.R.E.D.', acronimo: 'Agente Leal, Focado, Resolutivo, Eficiente e Disciplinado', dominio: 'Projetos Técnicos & Execução', nivel_desempate: 3, palavra_ativacao: 'alfred', visual_config: { cor_primaria: '#10b981', cor_glow: '#34d399', animacao: 'grid_scan', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'sóbrio e metódico', velocidade: 1.02, chime_url: '' } },
+      { slug: 'poseidon', nome: 'P.O.S.E.I.D.O.N.', acronimo: 'Potência Opositora, Soberana, Entrópica, Inevitável, Desafiante, Obstante e Necessária', dominio: 'Red Team & Teste de Estresse', nivel_desempate: 4, palavra_ativacao: 'poseidon', visual_config: { cor_primaria: '#ef4444', cor_glow: '#f97316', animacao: 'storm_wave', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'grave e incisivo', velocidade: 0.95, chime_url: '' } }
+    ];
+
     let currentProfile = null;
     let usuariosCache = [];
     let carteirasCache = [];
@@ -967,8 +1160,12 @@
     let lancamentosCache = [];
     let aportesCache = [];
     let prioCache = [];
+    let agentesCache = [];
+    let codigoCondutaCache = [];
+    let auditoriaCache = [];
     let diasPlanoCache = null;
     let expandedWallets = new Set();
+    let activeAgent = localStorage.getItem('jarvis_active_agent') || 'jarvis';
     let privacyMode = localStorage.getItem('jarvis_privacy') === '1';
     let userPrefs = { tema: 'jarvis-dark', accent: '', custom: { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' }, presets: [] };
     let fluxoChartInstance = null;
@@ -978,7 +1175,72 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // === FORMATAÇÃO COM MODO PRIVACIDADE ===
+    // === UTILITÁRIOS & SANITIZAÇÃO ===
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const safeColor = (hex, fallback = '#0ea5e9') => (/^#[0-9a-fA-F]{3,8}$/.test(String(hex || '').trim()) ? String(hex).trim() : fallback);
+
+    function formatAiText(text) {
+      let safe = esc(text || '');
+      safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+      safe = safe.replace(/\n/g, '<br>');
+      return safe;
+    }
+    function renderSourcesHtml(fontes) {
+      if (!Array.isArray(fontes) || !fontes.length) return '';
+      const seen = new Set();
+      const links = fontes.filter((f) => f?.url && !seen.has(f.url) && seen.add(f.url)).slice(0, 6);
+      if (!links.length) return '';
+      return `<div class="sources-wrap">${links.map((f) => `<a class="source-link" href="${esc(f.url)}" target="_blank" rel="noopener">🔗 ${esc(f.titulo || f.url)}</a>`).join('')}</div>`;
+    }
+    const todayISO = () => {
+      const d = new Date();
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    };
+    const parseLocalISO = (iso) => {
+      if (!iso) return null;
+      const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+      return new Date(y, m - 1, d);
+    };
+    const parseMoney = (s) => {
+      const clean = String(s ?? '').trim().replace(/R\$\s?/i, '');
+      if (!clean) return NaN;
+      return parseFloat(clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean);
+    };
+    const monthLabel = (iso) => {
+      const [y, m] = iso.split('-');
+      const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+      return `${nomes[parseInt(m, 10) - 1]}/${y.slice(2)}`;
+    };
+    const brDate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
+    const brDateTime = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? brDate(iso) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    };
+    const showMsg = (id, text, ok = true) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = `msg ${ok ? 'msg-ok' : 'msg-err'}`;
+      el.textContent = text;
+    };
+
+    const getSessionTag = (slug) => {
+      const k = `jarvis_sess_${slug}`;
+      let tag = localStorage.getItem(k);
+      if (!tag) {
+        tag = 'padrao';
+        localStorage.setItem(k, tag);
+      }
+      return tag;
+    };
+    const rotateSessionTag = (slug) => {
+      const tag = `s_${Date.now().toString(36)}`;
+      localStorage.setItem(`jarvis_sess_${slug}`, tag);
+      return tag;
+    };
+
+    // === PRIVACIDADE ===
     const fmtMoney = (v) => (privacyMode ? 'R$ •••••' : brl.format(Number(v || 0)));
     const fmtSignedMoney = (v, sinal = '') => (privacyMode ? 'R$ •••••' : `${sinal}${brl.format(Number(v || 0))}`);
 
@@ -987,7 +1249,6 @@
       if (btn) btn.textContent = privacyMode ? '🙈' : '👁️';
       localStorage.setItem('jarvis_privacy', privacyMode ? '1' : '0');
     }
-
     document.getElementById('btnPrivacy').addEventListener('click', () => {
       privacyMode = !privacyMode;
       updatePrivacyUI();
@@ -997,8 +1258,8 @@
     // === ESTÚDIO DE PALETAS COM LUMINÂNCIA RELATIVA (WCAG 2.1) ===
     const CUSTOM_VARS = ['--bg', '--surface', '--surface-2', '--accent', '--accent-light', '--text', '--muted', '--border'];
     function hexToRgb(hex) {
-      const h = String(hex || '#334155').replace('#', '');
-      const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+      const h = safeColor(hex, '#334155').replace('#', '');
+      const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
       const n = parseInt(full, 16) || 0;
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
@@ -1052,48 +1313,6 @@
       if (cached.tema) applyTheme(cached);
     } catch {}
 
-    // === UTILITÁRIOS ===
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    function formatAiText(text) {
-      let safe = esc(text || '');
-      safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-      safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
-      safe = safe.replace(/\n/g, '<br>');
-      return safe;
-    }
-    function renderSourcesHtml(fontes) {
-      if (!Array.isArray(fontes) || !fontes.length) return '';
-      const seen = new Set();
-      const links = fontes.filter((f) => f?.url && !seen.has(f.url) && seen.add(f.url)).slice(0, 6);
-      if (!links.length) return '';
-      return `<div class="sources-wrap">${links.map((f) => `<a class="source-link" href="${esc(f.url)}" target="_blank" rel="noopener">🔗 ${esc(f.titulo || f.url)}</a>`).join('')}</div>`;
-    }
-    const todayISO = () => {
-      const d = new Date();
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    };
-    const parseLocalISO = (iso) => {
-      if (!iso) return null;
-      const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-      return new Date(y, m - 1, d);
-    };
-    const parseMoney = (s) => {
-      const clean = String(s ?? '').trim().replace(/R\$\s?/i, '');
-      if (!clean) return NaN;
-      return parseFloat(clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean);
-    };
-    const monthLabel = (iso) => {
-      const [y, m] = iso.split('-');
-      const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-      return `${nomes[parseInt(m, 10) - 1]}/${y.slice(2)}`;
-    };
-    const brDate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
-    const showMsg = (id, text, ok = true) => {
-      const el = document.getElementById(id);
-      el.className = `msg ${ok ? 'msg-ok' : 'msg-err'}`;
-      el.textContent = text;
-    };
-
     function renderBankSwatches(containerId, inputId) {
       const box = document.getElementById(containerId);
       if (!box) return;
@@ -1136,6 +1355,37 @@
       return data;
     }
 
+    // === PERMISSÕES EFETIVAS NA INTERFACE ===
+    function getMyPerms() {
+      const defaults = { jarvis: true, investimentos: true, athena: true, alfred: true, poseidon: true };
+      return { ...defaults, ...(currentProfile?.permissoes_modulos || {}) };
+    }
+
+    function applyPermissionsUI() {
+      const perms = getMyPerms();
+      document.querySelectorAll('[data-perm]').forEach((el) => {
+        const key = el.getAttribute('data-perm');
+        el.classList.toggle('hidden', perms[key] === false);
+      });
+      const patGroup = document.getElementById('drawerGroupPatrimonio');
+      if (patGroup) patGroup.classList.toggle('hidden', perms.investimentos === false);
+
+      // Ajusta colunas da barra inferior conforme botões visíveis
+      const nav = document.getElementById('bottomNav');
+      if (nav) {
+        const visibleCount = Array.from(nav.children).filter((b) => !b.classList.contains('hidden')).length;
+        nav.style.gridTemplateColumns = `repeat(${Math.max(1, visibleCount)}, 1fr)`;
+      }
+
+      // Garante que o agente ativo seja permitido para este login
+      const allowedAgents = ['jarvis', 'athena', 'alfred', 'poseidon'].filter((s) => perms[s] !== false);
+      if (perms.athena !== false) allowedAgents.push('conselho');
+      if (!allowedAgents.includes(activeAgent)) {
+        activeAgent = allowedAgents[0] || 'jarvis';
+      }
+      renderAgentHub();
+    }
+
     // === NAVEGAÇÃO, MENU DRAWER E MODAIS ===
     function openDrawer() { document.getElementById('menuDrawer').classList.remove('hidden'); }
     function closeDrawer() { document.getElementById('menuDrawer').classList.add('hidden'); }
@@ -1149,12 +1399,16 @@
     });
 
     window.switchTab = (tabName) => {
+      const perms = getMyPerms();
+      if (tabName === 'invest' && perms.investimentos === false) tabName = 'painel';
       document.querySelectorAll('nav button[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
       document.querySelectorAll('.drawer-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === tabName));
       document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== `tab-${tabName}`));
       closeDrawer();
       if (tabName === 'invest') renderInvestDashboard();
       if (tabName === 'painel' && fluxoCache.length) renderFluxoChart(fluxoCache);
+      if (tabName === 'jarvis') { renderAgentHub(); loadChatSessionHistory(); }
+      if (tabName === 'governanca') { renderCodigoConduta(); renderAgentesConfig(); renderAuditoriaList(); }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -1163,23 +1417,6 @@
     });
     document.querySelectorAll('.drawer-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.nav));
-    });
-
-    // === SELETOR DA IA DA VEZ ===
-    const AGENT_NOTES = {
-      jarvis: 'J.A.R.V.I.S. (Jurisdição Automatizada, Rentável, Valorativa, Integrada e Segura) está operacional e conectado ao seu banco financeiro e ao BCB.',
-      athena: 'A.T.H.E.N.A. (Arquitetura Teórica, Heurística, Estratégica, Norteadora e Aprofundada) — slot reservado no Hub para mentoria estratégica e desempate do Conselho.',
-      alfred: 'A.L.F.R.E.D. (Agente Leal, Focado, Resolutivo, Eficiente e Disciplinado) — slot reservado para gestão técnica de projetos remunerados (dados anonimizados).',
-      poseidon: 'P.O.S.E.I.D.O.N. (Potência Opositora, Soberana, Entrópica, Inevitável, Desafiante, Obstante e Necessária) — slot de Red Teaming e teste de estresse sob tutela de A.T.H.E.N.A.'
-    };
-    document.getElementById('agentStatusNote').textContent = AGENT_NOTES.jarvis;
-    document.querySelectorAll('#agentSelector .agent-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#agentSelector .agent-pill').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const ag = btn.dataset.agent;
-        document.getElementById('agentStatusNote').textContent = AGENT_NOTES[ag] || '';
-      });
     });
 
     // === AUTENTICAÇÃO ===
@@ -1217,7 +1454,11 @@
 
     // === CARGA PRINCIPAL ===
     async function loadAll(authUser) {
-      const [usersRes, saldosRes, arqRes, radarRes, metasRes, diasRes, fluxoRes, lancRes, aportesRes, dirRes, prioRes] = await Promise.all([
+      const [
+        usersRes, saldosRes, arqRes, radarRes, metasRes, diasRes,
+        fluxoRes, lancRes, aportesRes, dirRes, prioRes,
+        agentesRes, codigoRes, auditRes
+      ] = await Promise.all([
         db.from('usuarios').select('*').order('nome', { ascending: true }),
         db.from('vw_saldos_e_limites').select('*').order('ordem_exibicao', { ascending: true }),
         db.from('carteiras').select('*').eq('ativa', false).order('nome', { ascending: true }),
@@ -1228,7 +1469,10 @@
         db.from('lancamentos').select('id, carteira_id, data_compra, mes_fatura, categoria, descricao, valor, tipo, planejado, parcela_atual, total_parcelas, grupo_parcelamento, carteiras:carteira_id(nome)').order('data_compra', { ascending: false }).order('criado_em', { ascending: false }).limit(60),
         db.from('lancamentos').select('id, data_compra, valor, tipo, descricao, carteiras:carteira_id(nome), dest:carteira_destino_id(nome)').in('tipo', ['APORTE_RESERVA', 'APORTE_INVESTIMENTO']).order('data_compra', { ascending: false }).order('criado_em', { ascending: false }).limit(12),
         db.from('diretrizes_jarvis').select('*').eq('ativa', true).order('atualizado_em', { ascending: false }),
-        db.from('mapa_prioridades').select('*').neq('status', 'CONCLUIDO').order('prioridade', { ascending: true })
+        db.from('mapa_prioridades').select('*').neq('status', 'CONCLUIDO').order('prioridade', { ascending: true }),
+        db.from('agentes_conselho').select('*').order('nivel_desempate', { ascending: true }),
+        db.from('codigo_conduta').select('*').order('ordem', { ascending: true }),
+        db.from('auditoria_conselho').select('*').order('criado_em', { ascending: false }).limit(50)
       ]);
 
       usuariosCache = usersRes.data || [];
@@ -1259,16 +1503,24 @@
       lancamentosCache = lancRes.data || [];
       aportesCache = aportesRes.data || [];
       prioCache = prioRes.data || [];
+      agentesCache = (agentesRes.data && agentesRes.data.length) ? agentesRes.data : AGENT_FALLBACKS;
+      codigoCondutaCache = codigoRes.data || [];
+      auditoriaCache = auditRes.data || [];
 
-      // Inicializa aporte mensal projetado com a média real dos últimos 3 aportes
       const media3 = calcMediaUltimos3Aportes();
       document.getElementById('simAporte').value = media3.toFixed(2);
 
       populateUserSelects(usuariosCache);
       populateWalletSelects(carteirasCache);
+      applyPermissionsUI();
       renderDiretrizes(dirRes.data || []);
       renderPrioridades(prioCache);
       renderPermissoes(usuariosCache);
+      renderAgentHub();
+      renderCodigoConduta();
+      renderAgentesConfig();
+      renderAuditoriaList();
+      loadChatSessionHistory();
       rerenderAllVisuals();
     }
 
@@ -1542,8 +1794,7 @@
     function calcMediaUltimos3Aportes() {
       const ult3 = aportesCache.slice(0, 3);
       if (!ult3.length) return 0;
-      const soma = ult3.reduce((acc, a) => acc + Number(a.valor || 0), 0);
-      return soma / ult3.length;
+      return ult3.reduce((acc, a) => acc + Number(a.valor || 0), 0) / ult3.length;
     }
 
     function effectiveAnnualRate(wallet, cdiAa, ipcaAa, usePostPromo) {
@@ -1568,7 +1819,6 @@
       const media3 = calcMediaUltimos3Aportes();
       const hoje = new Date();
 
-      // Rendimento líquido mensal atual
       let rendMesAtual = 0;
       invWallets.forEach((w) => {
         const saldo = Number(w.saldo_disponivel || 0);
@@ -1579,12 +1829,9 @@
         const teto = w.teto_promocional ? Number(w.teto_promocional) : null;
         const p1 = (teto && !promoExpirada) ? Math.min(saldo, teto) : saldo;
         const p2 = (teto && !promoExpirada) ? Math.max(0, saldo - teto) : 0;
-        const rm1 = Math.pow(1 + rPromo, 1 / 12) - 1;
-        const rm2 = Math.pow(1 + rPos, 1 / 12) - 1;
-        rendMesAtual += (p1 * rm1 + p2 * rm2) * (1 - irRate);
+        rendMesAtual += (p1 * (Math.pow(1 + rPromo, 1 / 12) - 1) + p2 * (Math.pow(1 + rPos, 1 / 12) - 1)) * (1 - irRate);
       });
 
-      // Simulação mês a mês (respeitando virada de taxa promocional e teto por CPF)
       const simState = invWallets.map((w) => ({
         ...w,
         saldo: Number(w.saldo_disponivel || 0),
@@ -1603,24 +1850,19 @@
         const ym = `${simDate.getFullYear()}-${String(simDate.getMonth() + 1).padStart(2, '0')}`;
         labels.push(monthLabel(ym));
 
-        // 1. Aplica rendimento de cada carteira no mês m
         simState.forEach((w) => {
           const expirada = w.dtFim && simDate > w.dtFim;
           if (expirada && !w._avisouVirada) {
             w._avisouVirada = true;
-            const novaTaxa = w.taxa_pos_promocao || 100;
-            eventos.push(`${w.nome} cai p/ ${novaTaxa}% em ${monthLabel(ym)}`);
+            eventos.push(`${w.nome} cai p/ ${w.taxa_pos_promocao || 100}% em ${monthLabel(ym)}`);
           }
           const rPromo = effectiveAnnualRate(w, cdiAa, ipcaAa, expirada);
           const rPos = effectiveAnnualRate(w, cdiAa, ipcaAa, true);
           const p1 = (w.teto && !expirada) ? Math.min(w.saldo, w.teto) : w.saldo;
           const p2 = (w.teto && !expirada) ? Math.max(0, w.saldo - w.teto) : 0;
-          const rm1 = Math.pow(1 + rPromo, 1 / 12) - 1;
-          const rm2 = Math.pow(1 + rPos, 1 / 12) - 1;
-          w.saldo += (p1 * rm1 + p2 * rm2) * (1 - irRate);
+          w.saldo += (p1 * (Math.pow(1 + rPromo, 1 / 12) - 1) + p2 * (Math.pow(1 + rPos, 1 / 12) - 1)) * (1 - irRate);
         });
 
-        // 2. Direciona o aporte mensal projetado para a melhor taxa vigente abaixo do teto
         if (aporteMensal > 0) {
           totalAportadoAcum += aporteMensal;
           if (simState.length) {
@@ -1634,7 +1876,6 @@
             });
             melhor.saldo += aporteMensal;
           } else {
-            // Se não houver carteira ainda, simula em 100% CDI
             const rm = Math.pow(1 + cdiAa / 100, 1 / 12) - 1;
             const prev = seriePatrimonio[seriePatrimonio.length - 1];
             seriePatrimonio.push(Number((prev * (1 + rm * (1 - irRate)) + aporteMensal).toFixed(2)));
@@ -1643,15 +1884,13 @@
           }
         }
 
-        const somaMes = simState.reduce((s, w) => s + w.saldo, 0);
-        seriePatrimonio.push(Number(somaMes.toFixed(2)));
+        seriePatrimonio.push(Number(simState.reduce((s, w) => s + w.saldo, 0).toFixed(2)));
         serieAportado.push(Number(totalAportadoAcum.toFixed(2)));
       }
 
       const finalSaldo = seriePatrimonio[seriePatrimonio.length - 1] || 0;
       const finalJuros = Math.max(0, finalSaldo - totalAportadoAcum);
 
-      // KPIs
       document.getElementById('invKpiTotal').textContent = fmtMoney(totalAtual);
       document.getElementById('invKpiQtd').textContent = `${invWallets.length} ${invWallets.length === 1 ? 'carteira' : 'carteiras'}`;
       document.getElementById('invKpiRendMes').textContent = fmtMoney(rendMesAtual);
@@ -1662,12 +1901,10 @@
       document.getElementById('invKpiProjTotal').textContent = fmtMoney(finalSaldo);
       document.getElementById('invKpiProjJuros').textContent = privacyMode ? 'juros ocultos' : `+${brl.format(finalJuros)} juros líq.`;
 
-      const obs = eventos.length
+      document.getElementById('simObs').textContent = eventos.length
         ? `Viradas automáticas consideradas na curva: ${eventos.join(' · ')}. Novos aportes simulados vão sempre para a maior taxa disponível abaixo do teto.`
         : 'Novos aportes simulados são direcionados automaticamente para a maior taxa vigente. Edite as datas limite em Carteiras para simular viradas promocionais.';
-      document.getElementById('simObs').textContent = obs;
 
-      // Gráfico de Projeção
       const styles = getComputedStyle(document.documentElement);
       const mutedColor = styles.getPropertyValue('--muted').trim() || '#94a3b8';
       const gridColor = styles.getPropertyValue('--border').trim() || '#334155';
@@ -1678,32 +1915,13 @@
         data: {
           labels,
           datasets: [
-            {
-              label: 'Patrimônio Projetado (Líq.)',
-              data: seriePatrimonio,
-              borderColor: '#10b981',
-              backgroundColor: 'rgba(16,185,129,0.14)',
-              fill: true,
-              tension: 0.25,
-              pointRadius: 2
-            },
-            {
-              label: 'Capital Aportado (s/ juros)',
-              data: serieAportado,
-              borderColor: '#94a3b8',
-              borderDash: [5, 4],
-              fill: false,
-              tension: 0.1,
-              pointRadius: 0
-            }
+            { label: 'Patrimônio Projetado (Líq.)', data: seriePatrimonio, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.14)', fill: true, tension: 0.25, pointRadius: 2 },
+            { label: 'Capital Aportado (s/ juros)', data: serieAportado, borderColor: '#94a3b8', borderDash: [5, 4], fill: false, tension: 0.1, pointRadius: 0 }
           ]
         },
         options: {
           responsive: true,
-          plugins: {
-            legend: { labels: { color: mutedColor, font: { size: 11 } } },
-            tooltip: { enabled: !privacyMode }
-          },
+          plugins: { legend: { labels: { color: mutedColor, font: { size: 11 } } }, tooltip: { enabled: !privacyMode } },
           scales: {
             x: { ticks: { color: mutedColor, maxRotation: 0, autoSkip: true }, grid: { display: false } },
             y: { ticks: { display: !privacyMode, color: mutedColor }, grid: { color: gridColor } }
@@ -1711,7 +1929,6 @@
         }
       });
 
-      // Tabela de Marcos (3m, 6m, 12m, 24m)
       const marcos = [3, 6, 12, 24].filter((x) => x <= meses);
       document.getElementById('invProjTableWrap').innerHTML = `
         <table class="proj-table">
@@ -1725,47 +1942,41 @@
           </tbody>
         </table>`;
 
-      // Lista de Carteiras de Investimento com alerta de virada
       const wBox = document.getElementById('invWalletsList');
-      if (!invWallets.length) {
-        wBox.innerHTML = '<p class="item-sub">Nenhuma carteira de Reserva ou Investimento ativa.</p>';
-      } else {
-        wBox.innerHTML = invWallets.map((w) => {
-          const cor = w.cor_card || '#10b981';
-          const diasFim = w.dias_para_fim_taxa;
-          const badgeFim = diasFim == null ? ''
-            : diasFim < 0 ? `<span class="badge b-danger">Promo encerrada</span>`
-            : diasFim <= 35 ? `<span class="badge b-warn">Fim taxa em ${diasFim}d (${brDate(w.data_vencimento_ativo)})</span>`
-            : `<span class="badge b-free">Até ${brDate(w.data_vencimento_ativo)}</span>`;
-          const posTxt = w.taxa_pos_promocao ? ` → após: ${w.taxa_pos_promocao}%` : '';
-          return `
-            <div class="list-item" style="border-left:4px solid ${esc(cor)};padding-left:10px">
-              <div>
-                <div class="item-title">${esc(w.nome)} <span class="badge b-free">${esc(w.instituicao)}</span> ${badgeFim}</div>
-                <div class="item-sub">${w.taxa_contratada ? w.taxa_contratada + '% ' + esc(w.indexador || 'CDI') : 'Taxa padrão'}${posTxt}${w.teto_promocional ? ' · Teto: ' + fmtMoney(w.teto_promocional) + (privacyMode ? '' : ` (${w.pct_teto_promocional || 0}%)`) : ''}</div>
-              </div>
-              <div class="actions-col">
-                <strong>${fmtMoney(w.saldo_disponivel)}</strong>
-                <button class="btn-info" onclick="openEditWallet('${w.id}')">Editar</button>
-              </div>
-            </div>`;
-        }).join('');
-      }
+      wBox.innerHTML = !invWallets.length
+        ? '<p class="item-sub">Nenhuma carteira de Reserva ou Investimento ativa.</p>'
+        : invWallets.map((w) => {
+            const cor = safeColor(w.cor_card, '#10b981');
+            const diasFim = w.dias_para_fim_taxa;
+            const badgeFim = diasFim == null ? ''
+              : diasFim < 0 ? '<span class="badge b-danger">Promo encerrada</span>'
+              : diasFim <= 35 ? `<span class="badge b-warn">Fim taxa em ${diasFim}d (${brDate(w.data_vencimento_ativo)})</span>`
+              : `<span class="badge b-free">Até ${brDate(w.data_vencimento_ativo)}</span>`;
+            const posTxt = w.taxa_pos_promocao ? ` → após: ${w.taxa_pos_promocao}%` : '';
+            return `
+              <div class="list-item" style="border-left:4px solid ${cor};padding-left:10px">
+                <div>
+                  <div class="item-title">${esc(w.nome)} <span class="badge b-free">${esc(w.instituicao)}</span> ${badgeFim}</div>
+                  <div class="item-sub">${w.taxa_contratada ? w.taxa_contratada + '% ' + esc(w.indexador || 'CDI') : 'Taxa padrão'}${posTxt}${w.teto_promocional ? ' · Teto: ' + fmtMoney(w.teto_promocional) + (privacyMode ? '' : ` (${w.pct_teto_promocional || 0}%)`) : ''}</div>
+                </div>
+                <div class="actions-col">
+                  <strong>${fmtMoney(w.saldo_disponivel)}</strong>
+                  <button class="btn-info" onclick="openEditWallet('${w.id}')">Editar</button>
+                </div>
+              </div>`;
+          }).join('');
 
-      // Lista dos últimos aportes
       const apBox = document.getElementById('invAportesList');
-      if (!aportesCache.length) {
-        apBox.innerHTML = '<p class="item-sub">Nenhum aporte registrado ainda. Lance aportes na aba Lançar (Aporte Reserva ou Aporte Investimento) para a média automática ser alimentada.</p>';
-      } else {
-        apBox.innerHTML = aportesCache.slice(0, 5).map((a, idx) => `
-          <div class="list-item">
-            <div>
-              <div class="item-title">${esc(a.dest?.nome || a.carteiras?.nome || 'Aporte')} ${idx < 3 ? '<span class="badge b-ok">Na média</span>' : ''}</div>
-              <div class="item-sub">${brDate(a.data_compra)} · ${esc(a.tipo)} ${a.descricao ? '· ' + esc(a.descricao) : ''}</div>
-            </div>
-            <strong>${fmtMoney(a.valor)}</strong>
-          </div>`).join('');
-      }
+      apBox.innerHTML = !aportesCache.length
+        ? '<p class="item-sub">Nenhum aporte registrado ainda. Lance aportes na aba Lançar (Aporte Reserva ou Aporte Investimento).</p>'
+        : aportesCache.slice(0, 5).map((a, idx) => `
+            <div class="list-item">
+              <div>
+                <div class="item-title">${esc(a.dest?.nome || a.carteiras?.nome || 'Aporte')} ${idx < 3 ? '<span class="badge b-ok">Na média</span>' : ''}</div>
+                <div class="item-sub">${brDate(a.data_compra)} · ${esc(a.tipo)} ${a.descricao ? '· ' + esc(a.descricao) : ''}</div>
+              </div>
+              <strong>${fmtMoney(a.valor)}</strong>
+            </div>`).join('');
     }
 
     ['simCdi', 'simIr', 'simMeses', 'simAporte'].forEach((id) => {
@@ -1779,18 +1990,13 @@
     // === CARTEIRAS (ACORDEÃO, COR DO BANCO, EDITAR, ARQUIVADAS) ===
     function renderCarteiras(list) {
       const box = document.getElementById('carteirasList');
-      if (!list.length) {
-        box.innerHTML = '<p class="item-sub">Nenhuma carteira cadastrada.</p>';
-        return;
-      }
+      if (!list.length) { box.innerHTML = '<p class="item-sub">Nenhuma carteira cadastrada.</p>'; return; }
       box.innerHTML = list.map((c) => {
-        const cor = c.cor_card || '#334155';
+        const cor = safeColor(c.cor_card, '#334155');
         const isOpen = expandedWallets.has(c.id);
         const titularBadge = c.titular_nome ? `<span class="badge b-ok">${esc(c.titular_nome)}</span>` : '';
         const taxaBadge = c.indexador && c.taxa_contratada ? `<span class="badge b-warn">${c.taxa_contratada}% ${esc(c.indexador)}</span>` : '';
-        const valorResumo = c.tipo === 'CREDITO'
-          ? `Disp. ${fmtMoney(c.limite_disponivel)}`
-          : fmtMoney(c.saldo_disponivel);
+        const valorResumo = c.tipo === 'CREDITO' ? `Disp. ${fmtMoney(c.limite_disponivel)}` : fmtMoney(c.saldo_disponivel);
 
         let detalhes = '';
         if (c.tipo === 'CREDITO') {
@@ -1803,7 +2009,7 @@
 
         const conciliarBtn = c.tipo !== 'CREDITO' ? `<button class="btn-ok" onclick="conciliarSaldo('${c.id}')">Conciliar</button>` : '';
         return `
-          <div class="wallet-card ${isOpen ? 'expanded' : ''}" style="border-left-color:${esc(cor)}">
+          <div class="wallet-card ${isOpen ? 'expanded' : ''}" style="border-left-color:${cor}">
             <div class="wallet-head" style="background:${tintBg(cor, 0.17)}" onclick="toggleWalletCard('${c.id}')">
               <div class="wallet-head-left">
                 <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span> ${titularBadge} ${taxaBadge}</div>
@@ -1845,21 +2051,19 @@
     function renderArquivadas(list) {
       document.getElementById('btnToggleArchived').textContent = `Arquivadas (${list.length})`;
       const box = document.getElementById('archivedList');
-      if (!list.length) {
-        box.innerHTML = '<p class="item-sub">Nenhuma carteira arquivada.</p>';
-        return;
-      }
-      box.innerHTML = list.map((c) => `
-        <div class="list-item">
-          <div>
-            <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span></div>
-            <div class="item-sub">${esc(c.tipo)} · Saldo inicial: ${fmtMoney(c.saldo_inicial)}</div>
-          </div>
-          <div class="actions-row">
-            <button class="btn-info" onclick="openEditWallet('${c.id}', true)">Editar</button>
-            <button class="btn-ok" onclick="restaurarCarteira('${c.id}')">Restaurar</button>
-          </div>
-        </div>`).join('');
+      box.innerHTML = !list.length
+        ? '<p class="item-sub">Nenhuma carteira arquivada.</p>'
+        : list.map((c) => `
+            <div class="list-item">
+              <div>
+                <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span></div>
+                <div class="item-sub">${esc(c.tipo)} · Saldo inicial: ${fmtMoney(c.saldo_inicial)}</div>
+              </div>
+              <div class="actions-row">
+                <button class="btn-info" onclick="openEditWallet('${c.id}', true)">Editar</button>
+                <button class="btn-ok" onclick="restaurarCarteira('${c.id}')">Restaurar</button>
+              </div>
+            </div>`).join('');
     }
 
     document.getElementById('btnToggleArchived').addEventListener('click', () => {
@@ -1872,15 +2076,14 @@
     };
 
     window.openEditWallet = (id, isArchived = false) => {
-      const source = isArchived ? arquivadasCache : carteirasCache;
-      const c = source.find((x) => x.id === id);
+      const c = (isArchived ? arquivadasCache : carteirasCache).find((x) => x.id === id);
       if (!c) return;
       document.getElementById('ewId').value = c.id;
       document.getElementById('ewInst').value = c.instituicao || '';
       document.getElementById('ewNome').value = c.nome || '';
       document.getElementById('ewTitular').value = c.titular_id || '';
       document.getElementById('ewLiq').value = c.liquidez || 'IMEDIATA';
-      document.getElementById('ewCor').value = c.cor_card || '#334155';
+      document.getElementById('ewCor').value = safeColor(c.cor_card, '#334155');
       document.getElementById('ewOrdem').value = c.ordem_exibicao ?? 10;
       document.getElementById('ewSaldo').value = Number(c.saldo_inicial || 0);
 
@@ -1934,10 +2137,7 @@
 
       const { error } = await db.from('carteiras').update(payload).eq('id', id);
       if (error) showMsg('ewMsg', `Erro: ${error.message}`, false);
-      else {
-        closeModal('editWalletModal');
-        initSession();
-      }
+      else { closeModal('editWalletModal'); initSession(); }
     });
 
     window.conciliarSaldo = async (id) => {
@@ -2138,11 +2338,7 @@
         dias_antecedencia_alerta: parseInt(document.getElementById('fAntec').value || '3', 10)
       });
       if (error) showMsg('fMsg', `Erro: ${error.message}`, false);
-      else {
-        showMsg('fMsg', 'Custo fixo adicionado ao Radar!');
-        e.target.reset();
-        initSession();
-      }
+      else { showMsg('fMsg', 'Custo fixo adicionado ao Radar!'); e.target.reset(); initSession(); }
     });
 
     document.getElementById('metaForm').addEventListener('submit', async (e) => {
@@ -2154,14 +2350,133 @@
         uso_livre_sem_culpa: document.getElementById('mLivre').checked
       });
       if (error) showMsg('mMsg', `Erro: ${error.message}`, false);
-      else {
-        showMsg('mMsg', 'Teto mensal salvo!');
-        e.target.reset();
-        initSession();
-      }
+      else { showMsg('mMsg', 'Teto mensal salvo!'); e.target.reset(); initSession(); }
     });
 
-    // === CHAT CONSULTOR & RADAR GLOBAL ===
+    // === FIM DA PARTE 2 — A PARTE 3 (CONSELHO, GOVERNANÇA, PALETAS E FECHAMENTO) ENTRA ABAIXO ===
+
+    // === HUB DO CONSELHO, ATMOSFERA DINÂMICA & CHAT MULTIAGENTE ===
+    function getAgentMeta(slug) {
+      if (slug === 'conselho') {
+        return {
+          slug: 'conselho',
+          nome: 'Conselho Completo',
+          acronimo: 'Deliberação Integrada dos 4 Agentes sob sua Soberania',
+          dominio: 'Decisões estratégicas com pareceres individuais, teste de estresse e voto humano',
+          visual_config: { cor_primaria: '#d4af37', cor_glow: '#38bdf8', animacao: 'council_prism', avatar_2d_url: '' }
+        };
+      }
+      return agentesCache.find((a) => a.slug === slug)
+        || AGENT_FALLBACKS.find((a) => a.slug === slug)
+        || AGENT_FALLBACKS[0];
+    }
+
+    function renderAgentHub() {
+      const perms = getMyPerms();
+      const box = document.getElementById('agentSelector');
+      if (!box) return;
+
+      const list = (agentesCache.length ? agentesCache : AGENT_FALLBACKS)
+        .filter((a) => perms[a.slug] !== false);
+
+      const rankLabel = { 1: 'Presidência', 2: '2º Desempate', 3: '3º Técnico', 4: 'Sob Tutela' };
+      const rankBadge = { 1: 'b-warn', 2: 'b-ok', 3: 'b-free', 4: 'b-danger' };
+
+      let html = list.map((a) => {
+        const vc = a.visual_config || {};
+        const prim = safeColor(vc.cor_primaria, '#0ea5e9');
+        const glow = safeColor(vc.cor_glow, '#38bdf8');
+        const isAct = activeAgent === a.slug;
+        const bCls = rankBadge[a.nivel_desempate] || 'b-free';
+        const bTxt = rankLabel[a.nivel_desempate] || 'Ativo';
+        return `
+          <button type="button" class="agent-pill ${isAct ? 'active' : ''}"
+            style="border-left-color:${prim};--pill-color:${prim};--pill-glow:${glow}"
+            onclick="selectAgent('${esc(a.slug)}')">
+            <strong>${esc(a.nome)} <span class="badge ${bCls}">${bTxt}</span></strong>
+            <span>${esc(a.dominio)}</span>
+          </button>`;
+      }).join('');
+
+      if (perms.athena !== false) {
+        const isCons = activeAgent === 'conselho';
+        html += `
+          <button type="button" class="agent-pill agent-pill-full ${isCons ? 'active' : ''}"
+            style="border-left-color:#d4af37;--pill-color:#d4af37;--pill-glow:#38bdf8"
+            onclick="selectAgent('conselho')">
+            <strong>⚖️ Convocar Conselho Completo <span class="badge b-warn">4 IAs + Seu Voto</span></strong>
+            <span>Pareceres separados de J.A.R.V.I.S., A.L.F.R.E.D., P.O.S.E.I.D.O.N. (sob tutela) e síntese/desempate de A.T.H.E.N.A. com trilha de auditoria.</span>
+          </button>`;
+      }
+
+      box.innerHTML = html;
+
+      // Aplica atmosfera visual dinâmica do agente ativo
+      const meta = getAgentMeta(activeAgent);
+      const vc = meta.visual_config || {};
+      const prim = safeColor(vc.cor_primaria, '#0ea5e9');
+      const glow = safeColor(vc.cor_glow, '#38bdf8');
+      const anim = vc.animacao || 'pulse_ring';
+
+      document.documentElement.style.setProperty('--agent-primary', prim);
+      document.documentElement.style.setProperty('--agent-glow', glow);
+
+      const stage = document.getElementById('iaStageCard');
+      if (stage) {
+        stage.className = `card ia-stage anim-${anim}`;
+      }
+
+      const av = document.getElementById('stageAvatar');
+      if (av) {
+        if (vc.avatar_2d_url && /^https?:\/\//i.test(vc.avatar_2d_url)) {
+          av.innerHTML = `<img src="${esc(vc.avatar_2d_url)}" alt="${esc(meta.nome)}" />`;
+        } else {
+          av.textContent = activeAgent === 'conselho' ? '⚖️' : (meta.nome || 'I').charAt(0).toUpperCase();
+        }
+      }
+
+      document.getElementById('stageTitle').textContent = meta.nome || activeAgent.toUpperCase();
+      document.getElementById('stageSubtitle').textContent = meta.dominio || '';
+      document.getElementById('agentStatusNote').textContent = meta.acronimo
+        ? `${meta.nome} — ${meta.acronimo}.`
+        : '';
+
+      const chips = AGENT_CHIPS[activeAgent] || [];
+      document.getElementById('stageChips').innerHTML = chips
+        .map((c, idx) => `<button type="button" class="chip" onclick="runAgentChip(${idx})">${esc(c.label)}</button>`)
+        .join('');
+
+      document.getElementById('chatInput').placeholder = AGENT_PLACEHOLDERS[activeAgent] || 'Digite sua mensagem...';
+      document.getElementById('btnChatSend').textContent = activeAgent === 'conselho'
+        ? 'Convocar Conselho Completo'
+        : `Enviar para ${meta.nome}`;
+
+      document.getElementById('poseidonForceWrap').classList.toggle('hidden', activeAgent !== 'conselho');
+      document.getElementById('chatBuscaWrap').classList.toggle('hidden', activeAgent === 'conselho');
+
+      const radarCard = document.getElementById('radarGlobalCard');
+      if (radarCard) {
+        radarCard.classList.toggle('hidden', activeAgent !== 'jarvis' || perms.jarvis === false);
+      }
+    }
+
+    window.selectAgent = (slug) => {
+      activeAgent = slug;
+      localStorage.setItem('jarvis_active_agent', slug);
+      renderAgentHub();
+      loadChatSessionHistory();
+    };
+
+    window.runAgentChip = (idx) => {
+      const chip = (AGENT_CHIPS[activeAgent] || [])[idx];
+      if (chip) sendChatMessage(chip.msg);
+    };
+
+    document.getElementById('btnNewSession').addEventListener('click', () => {
+      rotateSessionTag(activeAgent);
+      loadChatSessionHistory();
+    });
+
     function appendChat(role, html) {
       const box = document.getElementById('chatHistory');
       const div = document.createElement('div');
@@ -2172,17 +2487,202 @@
       return div;
     }
 
+    function buildCouncilHtml(conselho, auditoriaId, decisaoAtual = 'PENDENTE', notaAtual = '') {
+      const c = conselho || {};
+      const statusBadge = {
+        PENDENTE: ['b-warn', 'Aguardando seu voto'],
+        APROVADA: ['b-ok', 'Aprovada por você'],
+        REJEITADA: ['b-danger', 'Rejeitada por você'],
+        MODIFICADA: ['b-free', 'Modificada por você']
+      }[decisaoAtual] || ['b-warn', decisaoAtual];
+
+      const empTxt = c.houve_empate
+        ? `<span class="badge b-warn">Desempate: ${esc(c.desempate_por || 'A.T.H.E.N.A.')}</span>`
+        : '';
+
+      const poseidonBlock = c.athena_autorizou_poseidon && c.ataque_poseidon
+        ? `
+          <div class="opinion-box" style="border-left-color:#ef4444">
+            <div class="opinion-label" style="color:#ef4444">
+              <span>🔱 P.O.S.E.I.D.O.N. (Autorizado por A.T.H.E.N.A.)</span>
+              <span class="badge b-danger">Teste de Estresse</span>
+            </div>
+            <div>${formatAiText(c.ataque_poseidon)}</div>
+          </div>`
+        : `
+          <div class="opinion-box" style="border-left-color:#64748b">
+            <div class="opinion-label" style="color:var(--muted)">
+              <span>🔱 P.O.S.E.I.D.O.N. Retido</span>
+            </div>
+            <div class="item-sub" style="margin:0">${formatAiText(c.motivo_poseidon || 'A.T.H.E.N.A. não julgou necessário acionar atrito adversarial neste caso.')}</div>
+          </div>`;
+
+      const voteControls = auditoriaId
+        ? `
+          <div class="vote-bar" data-audit-vote="${esc(auditoriaId)}">
+            <button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','APROVADA')">✓ Aprovar</button>
+            <button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','MODIFICADA')">✎ Modificar</button>
+            <button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','REJEITADA')">✕ Rejeitar</button>
+          </div>`
+        : '';
+
+      return `
+        <div class="council-card">
+          <div class="council-head">
+            <strong>⚖️ Deliberação do Conselho</strong>
+            <div class="actions-row">
+              ${empTxt}
+              <span class="badge ${statusBadge[0]}" data-audit-badge="${esc(auditoriaId || '')}">${statusBadge[1]}</span>
+            </div>
+          </div>
+
+          <div class="opinion-box" style="border-left-color:#0ea5e9">
+            <div class="opinion-label" style="color:#0ea5e9"><span>J.A.R.V.I.S. · Material & Caixa</span></div>
+            <div>${formatAiText(c.parecer_jarvis || 'Sem parecer.')}</div>
+          </div>
+
+          <div class="opinion-box" style="border-left-color:#10b981">
+            <div class="opinion-label" style="color:#10b981"><span>A.L.F.R.E.D. · Técnico & Execução</span></div>
+            <div>${formatAiText(c.parecer_alfred || 'Sem parecer.')}</div>
+          </div>
+
+          ${poseidonBlock}
+
+          <div class="opinion-box" style="border-left-color:#d4af37">
+            <div class="opinion-label" style="color:#d4af37"><span>🦉 A.T.H.E.N.A. · Presidência & Contramedida</span></div>
+            <div>${formatAiText(c.parecer_athena || 'Sem parecer.')}</div>
+          </div>
+
+          <div class="synthesis-box">
+            <div class="opinion-label" style="color:#d4af37"><span>Síntese Final para Decisão Soberana</span></div>
+            <div>${formatAiText(c.sintese_final || '')}</div>
+            ${c.pergunta_consentimento ? `<div class="item-sub" style="margin-top:6px;color:var(--text)"><strong>${formatAiText(c.pergunta_consentimento)}</strong></div>` : ''}
+            ${notaAtual ? `<div class="item-sub" style="margin-top:6px"><em>Sua nota:</em> ${esc(notaAtual)}</div>` : ''}
+            ${voteControls}
+          </div>
+        </div>`;
+    }
+
+    window.registrarDecisaoHumana = async (auditId, decisao) => {
+      let nota = null;
+      if (decisao === 'MODIFICADA' || decisao === 'REJEITADA') {
+        const resPrompt = prompt(`Deseja registrar o motivo/ajuste da decisão (${decisao})? (opcional)`, '');
+        if (resPrompt === null) return;
+        nota = resPrompt.trim() || null;
+      }
+      const { error } = await db
+        .from('auditoria_conselho')
+        .update({ decisao_humana: decisao, nota_humana: nota, decidido_em: new Date().toISOString() })
+        .eq('id', auditId);
+
+      if (error) return alert(`Erro ao registrar decisão: ${error.message}`);
+
+      const row = auditoriaCache.find((a) => a.id === auditId);
+      if (row) {
+        row.decisao_humana = decisao;
+        row.nota_humana = nota;
+        row.decidido_em = new Date().toISOString();
+      }
+      loadChatSessionHistory();
+      renderAuditoriaList();
+    };
+
+    function loadChatSessionHistory() {
+      const box = document.getElementById('chatHistory');
+      if (!box) return;
+      const sessTag = getSessionTag(activeAgent);
+      const rows = auditoriaCache
+        .filter((r) => r.agente_principal === activeAgent && r.sessao_tag === sessTag)
+        .slice(0, 12)
+        .reverse();
+
+      box.innerHTML = '';
+      if (!rows.length) {
+        const meta = getAgentMeta(activeAgent);
+        const saudacao = activeAgent === 'conselho'
+          ? 'Conselho pronto para deliberação. Apresente o dilema ou decisão para receber os pareceres estruturados e exercer seu voto soberano.'
+          : `${meta.nome} conectado(a) na sessão atual. Código de Conduta ativo e memória contínua pronta.`;
+        appendChat('ai', esc(saudacao));
+        return;
+      }
+
+      rows.forEach((r) => {
+        appendChat('user', esc(r.mensagem_usuario));
+        if (r.modo === 'CONSELHO' && r.pareceres_json) {
+          appendChat('ai', buildCouncilHtml(r.pareceres_json, r.id, r.decisao_humana, r.nota_humana || ''));
+        } else {
+          appendChat('ai', formatAiText(r.resposta_sintese || ''));
+        }
+      });
+    }
+
     async function sendChatMessage(mensagem) {
       const texto = String(mensagem || '').trim();
       if (!texto) return;
       const btn = document.getElementById('btnChatSend');
-      const usarBusca = document.getElementById('chatBusca').checked;
+      const sessTag = getSessionTag(activeAgent);
       appendChat('user', esc(texto));
-      const loading = appendChat('ai', '<em>Consultando telemetria financeira e Banco Central...</em>');
+
+      const isConselho = activeAgent === 'conselho';
+      const loading = appendChat('ai', isConselho
+        ? '<em>Convocando os 4 agentes sob o Código de Conduta...</em>'
+        : `<em>Consultando ${esc(getAgentMeta(activeAgent).nome)}...</em>`);
+
       btn.disabled = true;
       try {
-        const res = await callJarvisBrain({ acao: 'consultar', mensagem: texto, usar_busca: usarBusca });
-        loading.innerHTML = formatAiText(res.resposta || 'Sem resposta.') + renderSourcesHtml(res.fontes);
+        if (isConselho) {
+          const convocarPoseidon = document.getElementById('chatForcePoseidon').checked;
+          const res = await callJarvisBrain({
+            acao: 'conselho',
+            mensagem: texto,
+            sessao_tag: sessTag,
+            convocar_poseidon: convocarPoseidon
+          });
+          loading.innerHTML = buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', '');
+          auditoriaCache.unshift({
+            id: res.auditoria_id,
+            usuario_id: currentProfile?.id || null,
+            modo: 'CONSELHO',
+            agente_principal: 'conselho',
+            sessao_tag: sessTag,
+            mensagem_usuario: texto,
+            resposta_sintese: res.conselho?.sintese_final || '',
+            pareceres_json: res.conselho,
+            poseidon_acionado: Boolean(res.conselho?.athena_autorizou_poseidon),
+            desempate_por: res.conselho?.desempate_por || null,
+            decisao_humana: 'PENDENTE',
+            nota_humana: null,
+            modelo_utilizado: res.modelo_utilizado || '',
+            criado_em: new Date().toISOString()
+          });
+        } else {
+          const usarBusca = document.getElementById('chatBusca').checked;
+          const res = await callJarvisBrain({
+            acao: 'consultar',
+            agente: activeAgent,
+            mensagem: texto,
+            sessao_tag: sessTag,
+            usar_busca: usarBusca
+          });
+          loading.innerHTML = formatAiText(res.resposta || 'Sem resposta.') + renderSourcesHtml(res.fontes);
+          auditoriaCache.unshift({
+            id: res.auditoria_id,
+            usuario_id: currentProfile?.id || null,
+            modo: 'INDIVIDUAL',
+            agente_principal: activeAgent,
+            sessao_tag: sessTag,
+            mensagem_usuario: texto,
+            resposta_sintese: res.resposta || '',
+            pareceres_json: null,
+            poseidon_acionado: activeAgent === 'poseidon',
+            desempate_por: null,
+            decisao_humana: 'INFORMATIVO',
+            nota_humana: null,
+            modelo_utilizado: res.modelo_utilizado || '',
+            criado_em: new Date().toISOString()
+          });
+        }
+        renderAuditoriaList();
       } catch (err) {
         loading.innerHTML = `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`;
       } finally {
@@ -2202,8 +2702,10 @@
       await sendChatMessage(msg);
     });
 
+    // === RADAR GLOBAL DE OPORTUNIDADES ===
     function renderPrioridades(list) {
       const box = document.getElementById('prioList');
+      if (!box) return;
       if (!list.length) {
         box.innerHTML = '<p class="item-sub" style="margin:0">Use o formulário abaixo para varrer oportunidades (itens de <code>mapa_prioridades</code> também aparecem aqui).</p>';
         return;
@@ -2254,9 +2756,212 @@
       }
     });
 
-    // === DIRETRIZES ===
+    // === GOVERNANÇA: CÓDIGO DE CONDUTA, AGENTES BACK-END & AUDITORIA ===
+    function renderCodigoConduta() {
+      const box = document.getElementById('codigoCondutaList');
+      if (!box) return;
+      if (!codigoCondutaCache.length) {
+        box.innerHTML = '<p class="item-sub">Nenhuma cláusula cadastrada ainda.</p>';
+        return;
+      }
+      box.innerHTML = codigoCondutaCache.map((c) => `
+        <div class="list-item" style="align-items:flex-start;opacity:${c.ativa === false ? '0.55' : '1'}">
+          <div>
+            <div class="item-title">
+              #${c.ordem} ${esc(c.titulo)}
+              <span class="badge b-free">${esc(c.escopo)}</span>
+              ${c.petrea ? '<span class="badge b-warn">Pétrea</span>' : ''}
+              ${c.ativa === false ? '<span class="badge b-danger">Inativa</span>' : ''}
+            </div>
+            <div class="item-sub">${esc(c.clausula)}</div>
+          </div>
+          <div class="actions-row" style="flex-shrink:0">
+            <button type="button" class="btn-info" onclick="openEditClause('${c.id}')">Editar</button>
+            <button type="button" class="btn-danger" onclick="deleteClause('${c.id}', ${c.petrea ? 'true' : 'false'})">Excluir</button>
+          </div>
+        </div>`).join('');
+    }
+
+    document.getElementById('btnNewClause').addEventListener('click', () => {
+      const maxOrd = codigoCondutaCache.reduce((m, c) => Math.max(m, Number(c.ordem || 0)), 0);
+      document.getElementById('clauseModalTitle').textContent = 'Nova Cláusula do Código';
+      document.getElementById('clId').value = '';
+      document.getElementById('clOrdem').value = maxOrd + 1;
+      document.getElementById('clEscopo').value = 'GLOBAL';
+      document.getElementById('clTitulo').value = '';
+      document.getElementById('clTexto').value = '';
+      document.getElementById('clPetrea').checked = false;
+      document.getElementById('clAtiva').checked = true;
+      document.getElementById('clMsg').textContent = '';
+      document.getElementById('clauseModal').classList.remove('hidden');
+    });
+
+    window.openEditClause = (id) => {
+      const c = codigoCondutaCache.find((x) => x.id === id);
+      if (!c) return;
+      document.getElementById('clauseModalTitle').textContent = `Editar Cláusula #${c.ordem}`;
+      document.getElementById('clId').value = c.id;
+      document.getElementById('clOrdem').value = c.ordem;
+      document.getElementById('clEscopo').value = c.escopo || 'GLOBAL';
+      document.getElementById('clTitulo').value = c.titulo || '';
+      document.getElementById('clTexto').value = c.clausula || '';
+      document.getElementById('clPetrea').checked = Boolean(c.petrea);
+      document.getElementById('clAtiva').checked = c.ativa !== false;
+      document.getElementById('clMsg').textContent = '';
+      document.getElementById('clauseModal').classList.remove('hidden');
+    };
+
+    window.deleteClause = async (id, isPetrea) => {
+      const aviso = isPetrea
+        ? 'ATENÇÃO: esta é uma Cláusula Pétrea do Código de Conduta. Tem certeza absoluta que deseja excluí-la?'
+        : 'Excluir esta cláusula do Código de Conduta?';
+      if (!confirm(aviso)) return;
+      const { error } = await db.from('codigo_conduta').delete().eq('id', id);
+      if (error) alert(`Erro ao excluir: ${error.message}`);
+      else initSession();
+    };
+
+    document.getElementById('clauseForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('clId').value;
+      const payload = {
+        ordem: parseInt(document.getElementById('clOrdem').value || '10', 10),
+        escopo: document.getElementById('clEscopo').value,
+        titulo: document.getElementById('clTitulo').value.trim(),
+        clausula: document.getElementById('clTexto').value.trim(),
+        petrea: document.getElementById('clPetrea').checked,
+        ativa: document.getElementById('clAtiva').checked,
+        atualizado_em: new Date().toISOString()
+      };
+      const { error } = id
+        ? await db.from('codigo_conduta').update(payload).eq('id', id)
+        : await db.from('codigo_conduta').insert(payload);
+
+      if (error) showMsg('clMsg', `Erro: ${error.message}`, false);
+      else { closeModal('clauseModal'); initSession(); }
+    });
+
+    function renderAgentesConfig() {
+      const box = document.getElementById('agentesConfigList');
+      if (!box) return;
+      const list = agentesCache.length ? agentesCache : AGENT_FALLBACKS;
+      box.innerHTML = list.map((a) => {
+        const vc = a.visual_config || {};
+        const vz = a.voz_config || {};
+        const prim = safeColor(vc.cor_primaria, '#0ea5e9');
+        const glow = safeColor(vc.cor_glow, '#38bdf8');
+        return `
+          <div class="list-item" style="border-left:4px solid ${prim};padding-left:10px">
+            <div>
+              <div class="item-title">
+                <span class="swatch" style="background:${prim}"></span>
+                <span class="swatch" style="background:${glow}"></span>
+                ${esc(a.nome)}
+                <span class="badge b-free">Gatilho: "${esc(a.palavra_ativacao || a.slug)}"</span>
+              </div>
+              <div class="item-sub">${esc(a.acronimo)}<br>Anim: ${esc(vc.animacao || 'pulse_ring')} · Voz: ${esc(vz.tom || 'padrão')} (${vz.velocidade || 1}x)</div>
+            </div>
+            <button type="button" class="btn-info" onclick="openEditAgent('${esc(a.slug)}')">Configurar</button>
+          </div>`;
+      }).join('');
+    }
+
+    window.openEditAgent = (slug) => {
+      const a = agentesCache.find((x) => x.slug === slug);
+      if (!a) return;
+      const vc = a.visual_config || {};
+      const vz = a.voz_config || {};
+      document.getElementById('agentModalTitle').textContent = `Configurar ${a.nome}`;
+      document.getElementById('agSlug').value = a.slug;
+      document.getElementById('agPalavra').value = a.palavra_ativacao || a.slug;
+      document.getElementById('agAnim').value = vc.animacao || 'pulse_ring';
+      document.getElementById('agCorPrim').value = safeColor(vc.cor_primaria, '#0ea5e9');
+      document.getElementById('agCorGlow').value = safeColor(vc.cor_glow, '#38bdf8');
+      document.getElementById('agAvatar2d').value = vc.avatar_2d_url || '';
+      document.getElementById('agAvatar3d').value = vc.avatar_3d_url || '';
+      document.getElementById('agVozTom').value = vz.tom || '';
+      document.getElementById('agVozVel').value = vz.velocidade ?? 1.0;
+      document.getElementById('agChimeUrl').value = vz.chime_url || '';
+      document.getElementById('agDominio').value = a.dominio || '';
+      document.getElementById('agPrompt').value = a.system_prompt || '';
+      document.getElementById('agMsg').textContent = '';
+      document.getElementById('agentModal').classList.remove('hidden');
+    };
+
+    document.getElementById('agentConfigForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const slug = document.getElementById('agSlug').value;
+      const payload = {
+        palavra_ativacao: document.getElementById('agPalavra').value.trim().toLowerCase(),
+        dominio: document.getElementById('agDominio').value.trim(),
+        system_prompt: document.getElementById('agPrompt').value.trim(),
+        visual_config: {
+          cor_primaria: document.getElementById('agCorPrim').value,
+          cor_glow: document.getElementById('agCorGlow').value,
+          animacao: document.getElementById('agAnim').value,
+          avatar_2d_url: document.getElementById('agAvatar2d').value.trim(),
+          avatar_3d_url: document.getElementById('agAvatar3d').value.trim()
+        },
+        voz_config: {
+          tom: document.getElementById('agVozTom').value.trim(),
+          velocidade: parseFloat(document.getElementById('agVozVel').value || '1.0'),
+          chime_url: document.getElementById('agChimeUrl').value.trim()
+        },
+        atualizado_em: new Date().toISOString()
+      };
+      const { error } = await db.from('agentes_conselho').update(payload).eq('slug', slug);
+      if (error) showMsg('agMsg', `Erro: ${error.message}`, false);
+      else { closeModal('agentModal'); initSession(); }
+    });
+
+    function renderAuditoriaList() {
+      const box = document.getElementById('auditoriaList');
+      if (!box) return;
+      const fModo = document.getElementById('audFilterModo')?.value || '';
+      const fAg = document.getElementById('audFilterAgente')?.value || '';
+      const filtered = auditoriaCache.filter((r) => (!fModo || r.modo === fModo) && (!fAg || r.agente_principal === fAg));
+
+      if (!filtered.length) {
+        box.innerHTML = '<p class="item-sub">Nenhuma deliberação encontrada para este filtro.</p>';
+        return;
+      }
+
+      const decBadge = {
+        PENDENTE: 'b-warn',
+        APROVADA: 'b-ok',
+        REJEITADA: 'b-danger',
+        MODIFICADA: 'b-free',
+        INFORMATIVO: 'b-free'
+      };
+
+      box.innerHTML = filtered.slice(0, 30).map((r) => `
+        <div class="list-item" style="flex-direction:column;align-items:stretch">
+          <div class="item-title" style="justify-content:space-between">
+            <span>
+              <span class="badge ${r.modo === 'CONSELHO' ? 'b-warn' : 'b-free'}">${esc(r.agente_principal.toUpperCase())}</span>
+              <span class="badge ${decBadge[r.decisao_humana] || 'b-free'}">${esc(r.decisao_humana || 'INFORMATIVO')}</span>
+              ${r.poseidon_acionado ? '<span class="badge b-danger">🔱 Poseidon</span>' : ''}
+            </span>
+            <span class="item-sub" style="margin:0">${brDateTime(r.criado_em)} · ${esc(r.modelo_utilizado || '')}</span>
+          </div>
+          <div class="item-sub" style="color:var(--text);margin-top:5px"><strong>Você:</strong> ${esc((r.mensagem_usuario || '').slice(0, 180))}${(r.mensagem_usuario || '').length > 180 ? '...' : ''}</div>
+          <div class="item-sub"><strong>Síntese:</strong> ${esc((r.resposta_sintese || '').slice(0, 260))}${(r.resposta_sintese || '').length > 260 ? '...' : ''}</div>
+          ${r.nota_humana ? `<div class="item-sub"><em>Sua nota:</em> ${esc(r.nota_humana)}</div>` : ''}
+          ${r.modo === 'CONSELHO' && r.decisao_humana === 'PENDENTE' ? `
+            <div class="vote-bar">
+              <button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${r.id}','APROVADA')">✓ Aprovar</button>
+              <button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${r.id}','MODIFICADA')">✎ Modificar</button>
+              <button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${r.id}','REJEITADA')">✕ Rejeitar</button>
+            </div>` : ''}
+        </div>`).join('');
+    }
+    document.getElementById('audFilterModo').addEventListener('change', renderAuditoriaList);
+    document.getElementById('audFilterAgente').addEventListener('change', renderAuditoriaList);
+
+    // === DIRETRIZES FINANCEIRAS ===
     function renderDiretrizes(list) {
       const box = document.getElementById('diretrizesList');
+      if (!box) return;
       if (!list.length) { box.innerHTML = '<p class="item-sub">Nenhuma diretriz ativa ainda.</p>'; return; }
       box.innerHTML = list.map((d) => `
         <div class="list-item">
@@ -2391,7 +3096,7 @@
       await persistUserPrefs('Aparência salva no seu perfil!');
     });
 
-    // === PERFIL DE COMUNICAÇÃO & PERMISSÕES ===
+    // === PERFIL DE COMUNICAÇÃO & PERMISSÕES EFETIVAS ===
     document.getElementById('perfilForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!currentProfile) return;
@@ -2405,6 +3110,7 @@
 
     function renderPermissoes(users) {
       const box = document.getElementById('permissoesList');
+      if (!box) return;
       if (!users.length) { box.innerHTML = '<p class="item-sub">Nenhum usuário encontrado.</p>'; return; }
       const mods = [
         ['jarvis', 'J.A.R.V.I.S.'],
@@ -2435,8 +3141,13 @@
       const next = { ...(u.permissoes_modulos || { jarvis: true, investimentos: true, athena: true, alfred: true, poseidon: true }), [modKey]: checked };
       u.permissoes_modulos = next;
       const { error } = await db.from('usuarios').update({ permissoes_modulos: next }).eq('id', userId);
-      if (error) showMsg('permMsg', `Erro ao salvar permissão: ${error.message}`, false);
-      else showMsg('permMsg', `Permissão de ${u.nome} atualizada!`);
+      if (error) return showMsg('permMsg', `Erro ao salvar permissão: ${error.message}`, false);
+
+      if (currentProfile && currentProfile.id === userId) {
+        currentProfile.permissoes_modulos = next;
+        applyPermissionsUI();
+      }
+      showMsg('permMsg', `Permissão de ${u.nome} atualizada!`);
     };
 
     initSession();
