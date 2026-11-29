@@ -51,7 +51,7 @@
     .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
     @media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-    .card h2 { margin: 0 0 12px; font-size: 0.96rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card h2 { margin: 0 0 12px; font-size: 0.96rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .kpi span { display: block; font-size: 0.73rem; color: var(--muted); margin-bottom: 4px; }
     .kpi strong { font-size: 1.12rem; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; }
@@ -69,26 +69,40 @@
     .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
     .list-item:last-child { border-bottom: none; }
     .item-title { font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-    .item-sub { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+    .item-sub { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.38; }
     .actions-col { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
     .actions-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
 
     label { display: block; font-size: 0.77rem; color: var(--muted); margin: 10px 0 4px; }
     input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.9rem; }
     input[type="color"] { height: 42px; padding: 4px; cursor: pointer; }
+    input[type="file"] { padding: 8px; font-size: 0.82rem; }
     textarea { resize: vertical; min-height: 68px; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.85rem; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.84rem; }
     .check-row input { width: auto; }
     button { cursor: pointer; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 600; font-size: 0.86rem; }
-    .btn-primary { background: var(--accent-light); color: #fff; width: 100%; margin-top: 14px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent-light); color: #fff; width: 100%; margin-top: 12px; }
     .btn-ghost { background: var(--surface-2); color: var(--text); padding: 6px 10px; font-size: 0.75rem; }
     .btn-ok { background: rgba(16,185,129,0.18); color: var(--ok); padding: 5px 9px; font-size: 0.73rem; }
     .btn-warn { background: rgba(245,158,11,0.18); color: var(--warn); padding: 5px 9px; font-size: 0.73rem; }
     .btn-danger { background: rgba(239,68,68,0.18); color: var(--danger); padding: 5px 9px; font-size: 0.73rem; }
-    .msg { font-size: 0.81rem; margin-top: 10px; padding: 8px 10px; border-radius: 8px; }
+    .msg { font-size: 0.81rem; margin-top: 10px; padding: 8px 10px; border-radius: 8px; line-height: 1.4; }
     .msg-ok { background: rgba(16,185,129,0.15); color: var(--ok); }
     .msg-err { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+    /* CHAT & IA */
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 500; }
+    .chat-box { max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; padding: 2px; }
+    .bubble { padding: 11px 13px; border-radius: 12px; font-size: 0.86rem; line-height: 1.48; word-wrap: break-word; }
+    .bubble.user { background: var(--accent-light); color: #fff; align-self: flex-end; max-width: 88%; border-bottom-right-radius: 4px; }
+    .bubble.ai { background: var(--surface-2); color: var(--text); align-self: flex-start; max-width: 100%; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .sources-wrap { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px; }
+    .source-link { font-size: 0.72rem; color: var(--free); text-decoration: none; background: var(--bg); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border); vertical-align: middle; margin-right: 3px; }
 
     nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px; z-index: 20; }
     nav button { background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 0.72rem; border-radius: 8px; }
@@ -160,8 +174,16 @@
         </div>
       </section>
 
-      <!-- ABA 2: LANÇAR -->
+      <!-- ABA 2: LANÇAR + LEITOR DE COMPROVANTES -->
       <section id="tab-lancar" class="tab hidden">
+        <div class="card">
+          <h2>Leitor de Comprovantes (IA) <span class="badge b-free">Foto ou PDF</span></h2>
+          <p class="item-sub" style="margin:0 0 8px">Anexe um print de Pix, cupom fiscal ou fatura PDF. O J.A.R.V.I.S. preenche o formulário abaixo para sua revisão.</p>
+          <input id="compFile" type="file" accept="image/*,application/pdf" />
+          <button class="btn-primary" id="btnLerComp" type="button">Ler Comprovante com IA</button>
+          <div id="compMsg"></div>
+        </div>
+
         <div class="card">
           <h2>Novo Lançamento</h2>
           <form id="lancamentoForm">
@@ -416,8 +438,66 @@
         </div>
       </section>
 
-      <!-- ABA 4: J.A.R.V.I.S. (DIRETRIZES, APARÊNCIA E PERFIL) -->
+      <!-- ABA 4: J.A.R.V.I.S. (CHAT, RADAR GLOBAL, DIRETRIZES, ESTÚDIO E PERFIL) -->
       <section id="tab-jarvis" class="tab hidden">
+        <div class="card">
+          <h2>Consultor J.A.R.V.I.S. <span class="badge b-ok">Gemini Online</span></h2>
+          <div class="chips">
+            <button type="button" class="chip" onclick="quickAsk('Faça um diagnóstico rápido da minha situação atual com base nas minhas carteiras e diretrizes e informe a taxa Selic atual.')">Diagnóstico + Selic</button>
+            <button type="button" class="chip" onclick="quickAsk('Analise meus cofrinhos e liquidez atual frente aos tetos promocionais por CPF e diga onde direcionar o próximo aporte.')">Cofrinhos e Aportes</button>
+            <button type="button" class="chip" onclick="quickAsk('Quais vencimentos e faturas exigem atenção imediata frente ao saldo líquido em CONTA (sem misturar VA)?')">Raio-X de Caixa</button>
+          </div>
+          <div id="chatHistory" class="chat-box">
+            <div class="bubble ai">Sistemas conectados. Pergunte sobre seu caixa, viabilidade de compras, faturas ou oportunidades de investimento.</div>
+          </div>
+          <form id="chatForm">
+            <textarea id="chatInput" placeholder="Ex: Vale comprar uma máquina de lavar de R$ 1.800 em 10x agora ou esperar? / Qual a melhor taxa de liquidez diária hoje?"></textarea>
+            <label class="check-row">
+              <input id="chatBusca" type="checkbox" checked />
+              Pesquisar dados atuais na web (taxas Selic/CDI, Tesouro e preços)
+            </label>
+            <button class="btn-primary" id="btnChatSend" type="submit">Consultar J.A.R.V.I.S.</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Radar Global de Oportunidades <span class="badge b-warn">Investimentos & Produtos</span></h2>
+          <div id="prioList" style="margin-bottom:10px"></div>
+          <form id="radarForm">
+            <div class="row-2">
+              <div>
+                <label for="rDominio">Domínio</label>
+                <select id="rDominio">
+                  <option value="INVESTIMENTO">Investimento / Renda Fixa</option>
+                  <option value="PRODUTO">Produto / Equipamento</option>
+                </select>
+              </div>
+              <div>
+                <label for="rAlcance">Alcance de Busca</label>
+                <select id="rAlcance">
+                  <option value="BRASIL">Brasil</option>
+                  <option value="GLOBAL">Global (com Landed Cost até Belém)</option>
+                  <option value="LOCAL">Local (Belém / Ananindeua)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div>
+                <label for="rTitulo">Item ou Ativo</label>
+                <input id="rTitulo" required placeholder="Ex: CDB Liquidez Diária >115% CDI ou Fogão 4 bocas" />
+              </div>
+              <div>
+                <label for="rAlvo">Taxa Alvo ou Orçamento (opcional)</label>
+                <input id="rAlvo" placeholder="Ex: >120% CDI ou até R$ 1.200" />
+              </div>
+            </div>
+            <label for="rPremissas">Premissas / Requisitos Obrigatórios</label>
+            <textarea id="rPremissas" placeholder="Ex: Liquidez D+0, FGC ou patrimônio separado, sem assinatura paga / Voltagem 127V, inox, boa garantia"></textarea>
+            <button class="btn-primary" id="btnRadarRun" type="submit">Varrer Mercado Agora</button>
+          </form>
+          <div id="radarResult" style="margin-top:12px"></div>
+        </div>
+
         <div class="card">
           <h2>Diretrizes Ativas (Constituição Editável)</h2>
           <div id="diretrizesList"><p class="item-sub">Nenhuma diretriz ativa ainda.</p></div>
@@ -450,30 +530,54 @@
         </div>
 
         <div class="card">
-          <h2>Aparência Personalizada (Só no Meu Perfil)</h2>
+          <h2>Estúdio de Paletas (Sem Código)</h2>
           <form id="temaForm">
-            <div class="row-2">
-              <div>
-                <label for="uiTema">Paleta de Fundo</label>
-                <select id="uiTema">
-                  <option value="jarvis-dark">J.A.R.V.I.S. Escuro (Padrão)</option>
-                  <option value="botanico-claro">Botânico Claro (Suave)</option>
-                  <option value="areia-claro">Areia & Terracota (Claro)</option>
-                  <option value="noite-ametista">Noite Ametista (Escuro)</option>
-                </select>
+            <label for="uiTema">Paleta Ativa</label>
+            <select id="uiTema">
+              <option value="jarvis-dark">J.A.R.V.I.S. Escuro (Padrão)</option>
+              <option value="botanico-claro">Botânico Claro (Suave)</option>
+              <option value="areia-claro">Areia & Terracota (Claro)</option>
+              <option value="noite-ametista">Noite Ametista (Escuro)</option>
+              <option value="custom">✨ Personalizada (Criar / Editar Abaixo)</option>
+            </select>
+
+            <div id="customColorsWrap" class="hidden" style="margin-top:8px">
+              <div class="row-3">
+                <div>
+                  <label for="uiBg">Fundo</label>
+                  <input id="uiBg" type="color" value="#0f172a" />
+                </div>
+                <div>
+                  <label for="uiSurface">Cartões</label>
+                  <input id="uiSurface" type="color" value="#1e293b" />
+                </div>
+                <div>
+                  <label for="uiCustomAccent">Destaque</label>
+                  <input id="uiCustomAccent" type="color" value="#3b82f6" />
+                </div>
               </div>
-              <div>
-                <label for="uiAccent">Cor dos Botões (Opcional)</label>
-                <input id="uiAccent" type="color" value="#3b82f6" />
+              <div class="row-2" style="align-items:end">
+                <div>
+                  <label for="uiPresetName">Salvar como nova paleta (nome)</label>
+                  <input id="uiPresetName" placeholder="Ex: Esmeralda, Lavanda..." />
+                </div>
+                <button type="button" class="btn-ghost" id="btnSavePreset" style="height:41px">+ Guardar na Lista</button>
               </div>
             </div>
-            <label class="check-row">
-              <input id="uiUsarAccent" type="checkbox" />
-              Usar cor personalizada acima (desmarcado = cor padrão da paleta)
-            </label>
-            <button class="btn-primary" type="submit">Salvar Aparência</button>
+
+            <div id="accentSimpleWrap">
+              <label for="uiAccent">Cor dos Botões (Opcional)</label>
+              <input id="uiAccent" type="color" value="#3b82f6" />
+              <label class="check-row">
+                <input id="uiUsarAccent" type="checkbox" />
+                Sobrescrever cor padrão da paleta acima
+              </label>
+            </div>
+
+            <button class="btn-primary" type="submit">Aplicar e Salvar no Meu Perfil</button>
             <div id="tMsg"></div>
           </form>
+          <div id="presetsSavedList" style="margin-top:10px"></div>
         </div>
 
         <div class="card">
@@ -494,14 +598,15 @@
       <button class="active" data-tab="painel"><span class="ico">📊</span>Painel</button>
       <button data-tab="lancar"><span class="ico">➕</span>Lançar</button>
       <button data-tab="carteiras"><span class="ico">💳</span>Carteiras</button>
-      <button data-tab="jarvis"><span class="ico">⚙️</span>J.A.R.V.I.S.</button>
+      <button data-tab="jarvis"><span class="ico">🧠</span>J.A.R.V.I.S.</button>
     </nav>
   </div>
 
   <script>
     // === CONFIGURAÇÃO DO SEU SUPABASE ===
-    const SUPABASE_URL = 'https://qraugqggzlkvqjhdhyuv.supabase.co';
+const SUPABASE_URL = 'https://qraugqggzlkvqjhdhyuv.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_rQRydRDERmu7M4EfdQjs6Q_B8v0PImR';
+    const EDGE_FN_NAME = 'jarvis_brain';
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -511,20 +616,57 @@
     let carteirasCache = [];
     let radarCache = [];
     let fluxoCache = [];
+    let prioCache = [];
+    let userPrefs = { tema: 'jarvis-dark', accent: '', custom: { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' }, presets: [] };
     let fluxoChartInstance = null;
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // Aplica tema em cache instantaneamente para evitar "piscar" ao abrir
-    function applyTheme(prefs = {}) {
-      const tema = prefs.tema || 'jarvis-dark';
-      document.documentElement.setAttribute('data-theme', tema);
-      if (prefs.accent) document.documentElement.style.setProperty('--accent-light', prefs.accent);
-      else document.documentElement.style.removeProperty('--accent-light');
+    // === ESTÚDIO DE PALETAS COM LUMINÂNCIA RELATIVA (WCAG 2.1) ===
+    const CUSTOM_VARS = ['--bg', '--surface', '--surface-2', '--accent', '--accent-light', '--text', '--muted', '--border'];
+    function hexToRgb(hex) {
+      const h = String(hex || '#0f172a').replace('#', '');
+      const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+      const n = parseInt(full, 16) || 0;
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    function relLuminance(hex) {
+      const [r, g, b] = hexToRgb(hex).map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    function mixHex(hex1, hex2, w = 0.5) {
+      const a = hexToRgb(hex1), b = hexToRgb(hex2);
+      return '#' + a.map((v, i) => Math.round(v * (1 - w) + b[i] * w).toString(16).padStart(2, '0')).join('');
+    }
 
-      const surf = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+    function applyTheme(prefs = {}) {
+      const root = document.documentElement;
+      CUSTOM_VARS.forEach((v) => root.style.removeProperty(v));
+      const tema = prefs.tema || 'jarvis-dark';
+
+      if (tema === 'custom' && prefs.custom) {
+        root.removeAttribute('data-theme');
+        const c = prefs.custom;
+        const isLight = relLuminance(c.surface) > 0.35;
+        root.style.setProperty('--bg', c.bg);
+        root.style.setProperty('--surface', c.surface);
+        root.style.setProperty('--surface-2', isLight ? mixHex(c.surface, '#000000', 0.07) : mixHex(c.surface, '#ffffff', 0.08));
+        root.style.setProperty('--border', isLight ? mixHex(c.surface, '#000000', 0.16) : mixHex(c.surface, '#ffffff', 0.16));
+        root.style.setProperty('--text', isLight ? '#182026' : '#f1f5f9');
+        root.style.setProperty('--muted', isLight ? '#556270' : '#94a3b8');
+        root.style.setProperty('--accent-light', c.accent);
+        root.style.setProperty('--accent', mixHex(c.accent, '#000000', 0.25));
+      } else {
+        root.setAttribute('data-theme', tema);
+        if (prefs.accent) root.style.setProperty('--accent-light', prefs.accent);
+      }
+
+      const surf = getComputedStyle(root).getPropertyValue('--surface').trim();
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta && surf) meta.setAttribute('content', surf);
       localStorage.setItem('jarvis_theme_cache', JSON.stringify(prefs));
@@ -535,7 +677,22 @@
       if (cached.tema) applyTheme(cached);
     } catch {}
 
+    // === UTILITÁRIOS ===
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    function formatAiText(text) {
+      let safe = esc(text || '');
+      safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+      safe = safe.replace(/\n/g, '<br>');
+      return safe;
+    }
+    function renderSourcesHtml(fontes) {
+      if (!Array.isArray(fontes) || !fontes.length) return '';
+      const seen = new Set();
+      const links = fontes.filter((f) => f?.url && !seen.has(f.url) && seen.add(f.url)).slice(0, 6);
+      if (!links.length) return '';
+      return `<div class="sources-wrap">${links.map((f) => `<a class="source-link" href="${esc(f.url)}" target="_blank" rel="noopener">🔗 ${esc(f.titulo || f.url)}</a>`).join('')}</div>`;
+    }
     const todayISO = () => {
       const d = new Date();
       return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -557,6 +714,23 @@
       el.textContent = text;
     };
 
+    // Chamada unificada e resiliente ao cérebro na Edge Function
+    async function callJarvisBrain(body) {
+      const { data, error } = await db.functions.invoke(EDGE_FN_NAME, { body });
+      if (error) {
+        let msg = error.message || 'Erro ao chamar jarvis_brain.';
+        try {
+          if (error.context && typeof error.context.json === 'function') {
+            const errJson = await error.context.json();
+            if (errJson?.error) msg = errJson.error;
+          }
+        } catch {}
+        throw new Error(msg);
+      }
+      if (data?.error) throw new Error(data.error);
+      return data;
+    }
+
     function switchTab(tabName) {
       document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
       document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== `tab-${tabName}`));
@@ -575,7 +749,6 @@
         document.getElementById('lData').value = todayISO();
         await loadAll(session.user);
       } else {
-        document.getElementById('loginView').classList.add('hidden'); // garante reset
         document.getElementById('loginView').classList.remove('hidden');
         document.getElementById('appShell').classList.add('hidden');
       }
@@ -598,7 +771,7 @@
 
     // === CARGA PRINCIPAL ===
     async function loadAll(authUser) {
-      const [usersRes, saldosRes, radarRes, metasRes, diasRes, fluxoRes, recentRes, dirRes] = await Promise.all([
+      const [usersRes, saldosRes, radarRes, metasRes, diasRes, fluxoRes, recentRes, dirRes, prioRes] = await Promise.all([
         db.from('usuarios').select('*').order('nome', { ascending: true }),
         db.from('vw_saldos_e_limites').select('*').order('ordem_exibicao', { ascending: true }),
         db.from('vw_radar_vencimentos').select('*'),
@@ -606,7 +779,8 @@
         db.from('vw_dias_no_plano').select('*').maybeSingle(),
         db.from('vw_fluxo_mensal_carteiras').select('*').order('mes_fatura', { ascending: true }),
         db.from('lancamentos').select('id, data_compra, categoria, descricao, valor, tipo, parcela_atual, total_parcelas, grupo_parcelamento, carteiras:carteira_id(nome)').order('criado_em', { ascending: false }).limit(10),
-        db.from('diretrizes_jarvis').select('*').eq('ativa', true).order('atualizado_em', { ascending: false })
+        db.from('diretrizes_jarvis').select('*').eq('ativa', true).order('atualizado_em', { ascending: false }),
+        db.from('mapa_prioridades').select('*').neq('status', 'CONCLUIDO').order('prioridade', { ascending: true })
       ]);
 
       usuariosCache = usersRes.data || [];
@@ -617,16 +791,21 @@
       if (currentProfile) {
         document.getElementById('pTom').value = currentProfile.tom_ia || '';
         document.getElementById('pFoco').value = currentProfile.foco_alertas || '';
-        const prefs = currentProfile.preferencias_ui || { tema: 'jarvis-dark', accent: '' };
-        document.getElementById('uiTema').value = prefs.tema || 'jarvis-dark';
-        document.getElementById('uiUsarAccent').checked = !!prefs.accent;
-        if (prefs.accent) document.getElementById('uiAccent').value = prefs.accent;
-        applyTheme(prefs);
+        const p = currentProfile.preferencias_ui || {};
+        userPrefs = {
+          tema: p.tema || 'jarvis-dark',
+          accent: p.accent || '',
+          custom: p.custom || { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' },
+          presets: Array.isArray(p.presets) ? p.presets : []
+        };
+        syncThemeFormUI();
+        applyTheme(userPrefs);
       }
 
       carteirasCache = saldosRes.data || [];
       radarCache = radarRes.data || [];
       fluxoCache = fluxoRes.data || [];
+      prioCache = prioRes.data || [];
 
       populateUserSelects(usuariosCache);
       populateWalletSelects(carteirasCache);
@@ -637,6 +816,7 @@
       renderRecent(recentRes.data || []);
       renderCarteiras(carteirasCache);
       renderDiretrizes(dirRes.data || []);
+      renderPrioridades(prioCache);
     }
 
     function populateUserSelects(users) {
@@ -708,7 +888,6 @@
       const val = parseMoney(raw);
       if (!val || val <= 0) return alert('Valor inválido.');
 
-      // Se a conta não tem carteira padrão definida, tenta usar a 1ª CONTA ativa
       const fallbackConta = !item.carteira_padrao ? (carteirasCache.find((c) => c.tipo === 'CONTA')?.id || null) : null;
       const { error } = await db.rpc('pagar_compromisso_fixo', {
         p_usuario_id: currentProfile.id,
@@ -838,21 +1017,16 @@
       }
       box.innerHTML = list.map((c) => {
         const titularBadge = c.titular_nome ? `<span class="badge b-ok">${esc(c.titular_nome)}</span>` : '';
-        const taxaBadge = c.indexador && c.taxa_contratada
-          ? `<span class="badge b-warn">${c.taxa_contratada}% ${esc(c.indexador)}</span>`
-          : '';
+        const taxaBadge = c.indexador && c.taxa_contratada ? `<span class="badge b-warn">${c.taxa_contratada}% ${esc(c.indexador)}</span>` : '';
         let tetoInfo = '';
         if (c.teto_promocional) {
           const pct = Number(c.pct_teto_promocional || 0);
-          const bTeto = pct >= 90 ? 'b-warn' : 'b-free';
-          tetoInfo = ` · <span class="badge ${bTeto}">${pct}% do teto (${brl.format(c.teto_promocional)})</span>`;
+          tetoInfo = ` · <span class="badge ${pct >= 90 ? 'b-warn' : 'b-free'}">${pct}% do teto (${brl.format(c.teto_promocional)})</span>`;
         }
         const info = c.tipo === 'CREDITO'
           ? `Disp.: <strong>${brl.format(c.limite_disponivel)}</strong> / Limite: ${brl.format(c.limite_credito)} · Fecha dia ${c.dia_fechamento || '-'} · Vence dia ${c.dia_vencimento || '-'}`
           : `Saldo: <strong>${brl.format(c.saldo_disponivel)}</strong> · Liquidez ${esc(c.liquidez)}${tetoInfo}`;
-        const conciliarBtn = c.tipo !== 'CREDITO'
-          ? `<button class="btn-ok" onclick="conciliarSaldo('${c.id}')">Conciliar</button>`
-          : '';
+        const conciliarBtn = c.tipo !== 'CREDITO' ? `<button class="btn-ok" onclick="conciliarSaldo('${c.id}')">Conciliar</button>` : '';
         return `
           <div class="list-item">
             <div>
@@ -920,6 +1094,67 @@
     document.getElementById('lTipo').addEventListener('change', toggleLancFields);
     document.getElementById('lCarteira').addEventListener('change', toggleLancFields);
 
+    // === LEITOR MULTIMODAL DE COMPROVANTES (FOTO COMPRIMIDA OU PDF) ===
+    function fileToPayload(file) {
+      return new Promise((resolve, reject) => {
+        if (file.type === 'application/pdf') {
+          if (file.size > 4 * 1024 * 1024) return reject(new Error('PDF acima de 4 MB.'));
+          const reader = new FileReader();
+          reader.onload = () => resolve({ base64: String(reader.result).split(',')[1], mime: 'application/pdf' });
+          reader.onerror = () => reject(new Error('Falha ao ler PDF.'));
+          reader.readAsDataURL(file);
+          return;
+        }
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const maxDim = 1400;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          URL.revokeObjectURL(url);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          resolve({ base64: dataUrl.split(',')[1], mime: 'image/jpeg' });
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Imagem inválida.')); };
+        img.src = url;
+      });
+    }
+
+    document.getElementById('btnLerComp').addEventListener('click', async () => {
+      const file = document.getElementById('compFile').files?.[0];
+      if (!file) return showMsg('compMsg', 'Selecione uma imagem ou PDF primeiro.', false);
+      const btn = document.getElementById('btnLerComp');
+      btn.disabled = true;
+      btn.textContent = 'Lendo comprovante...';
+      showMsg('compMsg', 'Enviando para o cérebro do J.A.R.V.I.S....', true);
+      try {
+        const { base64, mime } = await fileToPayload(file);
+        const res = await callJarvisBrain({ acao: 'ler_comprovante', arquivo_base64: base64, mime_type: mime });
+        const ex = res.extraido || {};
+        if (ex.tipo) document.getElementById('lTipo').value = ex.tipo;
+        if (ex.valor) document.getElementById('lValor').value = Number(ex.valor).toFixed(2);
+        if (ex.data_compra) document.getElementById('lData').value = ex.data_compra;
+        if (ex.categoria) document.getElementById('lCategoria').value = ex.categoria;
+        if (ex.descricao) document.getElementById('lDesc').value = ex.descricao;
+        if (ex.total_parcelas) document.getElementById('lParcelas').value = ex.total_parcelas;
+        toggleLancFields();
+        showMsg('compMsg', `Dados preenchidos! Revise a carteira abaixo e clique em Registrar.${ex.observacao ? ' Nota: ' + ex.observacao : ''}`, true);
+      } catch (err) {
+        showMsg('compMsg', `Erro na leitura: ${err.message}`, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ler Comprovante com IA';
+      }
+    });
+
     // === SUBMIT: LANÇAMENTO ===
     document.getElementById('lancamentoForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -947,6 +1182,7 @@
         document.getElementById('lValor').value = '';
         document.getElementById('lDesc').value = '';
         document.getElementById('lParcelas').value = '1';
+        document.getElementById('compFile').value = '';
         initSession();
       }
     });
@@ -1027,7 +1263,104 @@
       }
     });
 
-    // === DIRETRIZES, TEMA E PERFIL ===
+    // === CHAT CONSULTOR J.A.R.V.I.S. ===
+    function appendChat(role, html) {
+      const box = document.getElementById('chatHistory');
+      const div = document.createElement('div');
+      div.className = `bubble ${role}`;
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    async function sendChatMessage(mensagem) {
+      const texto = String(mensagem || '').trim();
+      if (!texto) return;
+      const btn = document.getElementById('btnChatSend');
+      const usarBusca = document.getElementById('chatBusca').checked;
+      appendChat('user', esc(texto));
+      const loading = appendChat('ai', '<em>Consultando telemetria financeira e mercado...</em>');
+      btn.disabled = true;
+      try {
+        const res = await callJarvisBrain({ acao: 'consultar', mensagem: texto, usar_busca: usarBusca });
+        loading.innerHTML = formatAiText(res.resposta || 'Sem resposta.') + renderSourcesHtml(res.fontes);
+      } catch (err) {
+        loading.innerHTML = `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+        const box = document.getElementById('chatHistory');
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    window.quickAsk = (pergunta) => sendChatMessage(pergunta);
+    document.getElementById('chatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+      await sendChatMessage(msg);
+    });
+
+    // === RADAR GLOBAL DE OPORTUNIDADES ===
+    function renderPrioridades(list) {
+      const box = document.getElementById('prioList');
+      if (!list.length) {
+        box.innerHTML = '<p class="item-sub" style="margin:0">Use o formulário abaixo para varrer oportunidades agora (os itens salvos em <code>mapa_prioridades</code> também aparecerão aqui).</p>';
+        return;
+      }
+      box.innerHTML = list.map((p) => {
+        const nome = p.titulo || p.nome || p.item || 'Prioridade';
+        return `
+          <div class="list-item">
+            <div>
+              <div class="item-title">#${p.prioridade ?? '-'} ${esc(nome)} <span class="badge b-free">${esc(p.alcance || 'BRASIL')}</span></div>
+              <div class="item-sub">Status: ${esc(p.status || '-')} ${p.ultimo_estudo_em ? '· Último estudo: ' + brDate(p.ultimo_estudo_em.slice(0, 10)) : ''}</div>
+            </div>
+            <button class="btn-ok" onclick="varrerPrioridade('${p.id}')">Varrer</button>
+          </div>`;
+      }).join('');
+    }
+
+    window.varrerPrioridade = async (id) => {
+      const resBox = document.getElementById('radarResult');
+      resBox.innerHTML = '<div class="bubble ai"><em>Varrendo mercado e cruzando com seu caixa...</em></div>';
+      try {
+        const res = await callJarvisBrain({ acao: 'radar_oportunidade', prioridade_id: id });
+        resBox.innerHTML = `<div class="bubble ai">${formatAiText(res.resposta)}${renderSourcesHtml(res.fontes)}</div>`;
+      } catch (err) {
+        resBox.innerHTML = `<div class="msg msg-err">Erro no radar: ${esc(err.message)}</div>`;
+      }
+    };
+
+    document.getElementById('radarForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnRadarRun');
+      const resBox = document.getElementById('radarResult');
+      const item = {
+        dominio: document.getElementById('rDominio').value,
+        alcance: document.getElementById('rAlcance').value,
+        titulo: document.getElementById('rTitulo').value.trim(),
+        alvo_ou_orcamento: document.getElementById('rAlvo').value.trim() || null,
+        premissas: document.getElementById('rPremissas').value.trim() || null
+      };
+      btn.disabled = true;
+      btn.textContent = 'Varrendo mercado...';
+      resBox.innerHTML = '<div class="bubble ai"><em>Pesquisando taxas/preços em tempo real e cruzando com suas diretrizes...</em></div>';
+      try {
+        const res = await callJarvisBrain({ acao: 'radar_oportunidade', item });
+        resBox.innerHTML = `<div class="bubble ai">${formatAiText(res.resposta)}${renderSourcesHtml(res.fontes)}</div>`;
+      } catch (err) {
+        resBox.innerHTML = `<div class="msg msg-err">Erro no radar: ${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Varrer Mercado Agora';
+      }
+    });
+
+    // === DIRETRIZES ===
     function renderDiretrizes(list) {
       const box = document.getElementById('diretrizesList');
       if (!list.length) {
@@ -1066,19 +1399,122 @@
       }
     });
 
-    document.getElementById('temaForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentProfile) return;
-      const prefs = {
+    // === ESTÚDIO DE PALETAS SEM CÓDIGO ===
+    function syncThemeFormUI() {
+      document.getElementById('uiTema').value = userPrefs.tema || 'jarvis-dark';
+      document.getElementById('uiUsarAccent').checked = !!userPrefs.accent;
+      if (userPrefs.accent) document.getElementById('uiAccent').value = userPrefs.accent;
+      const c = userPrefs.custom || { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' };
+      document.getElementById('uiBg').value = c.bg;
+      document.getElementById('uiSurface').value = c.surface;
+      document.getElementById('uiCustomAccent').value = c.accent;
+      toggleThemeStudio();
+      renderSavedPresets();
+    }
+
+    function toggleThemeStudio() {
+      const isCustom = document.getElementById('uiTema').value === 'custom';
+      document.getElementById('customColorsWrap').classList.toggle('hidden', !isCustom);
+      document.getElementById('accentSimpleWrap').classList.toggle('hidden', isCustom);
+    }
+
+    function previewLiveTheme() {
+      const isCustom = document.getElementById('uiTema').value === 'custom';
+      const draft = {
+        ...userPrefs,
         tema: document.getElementById('uiTema').value,
-        accent: document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : ''
+        accent: !isCustom && document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : '',
+        custom: {
+          bg: document.getElementById('uiBg').value,
+          surface: document.getElementById('uiSurface').value,
+          accent: document.getElementById('uiCustomAccent').value
+        }
       };
-      applyTheme(prefs);
-      const { error } = await db.from('usuarios').update({ preferencias_ui: prefs }).eq('id', currentProfile.id);
-      if (error) showMsg('tMsg', `Erro: ${error.message}`, false);
-      else showMsg('tMsg', 'Aparência salva no seu perfil!');
+      applyTheme(draft);
+    }
+
+    document.getElementById('uiTema').addEventListener('change', () => { toggleThemeStudio(); previewLiveTheme(); });
+    ['uiBg', 'uiSurface', 'uiCustomAccent', 'uiAccent', 'uiUsarAccent'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', previewLiveTheme);
     });
 
+    function renderSavedPresets() {
+      const box = document.getElementById('presetsSavedList');
+      const list = userPrefs.presets || [];
+      if (!list.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="item-sub" style="margin-bottom:6px">Suas paletas salvas:</div>' +
+        list.map((p, idx) => `
+          <div class="list-item">
+            <div class="item-title">
+              <span class="swatch" style="background:${esc(p.bg)}"></span>
+              <span class="swatch" style="background:${esc(p.surface)}"></span>
+              <span class="swatch" style="background:${esc(p.accent)}"></span>
+              ${esc(p.nome)}
+            </div>
+            <div class="actions-row">
+              <button type="button" class="btn-ok" onclick="aplicarPreset(${idx})">Usar</button>
+              <button type="button" class="btn-danger" onclick="excluirPreset(${idx})">Excluir</button>
+            </div>
+          </div>`).join('');
+    }
+
+    async function persistUserPrefs(msgText) {
+      if (!currentProfile) return;
+      applyTheme(userPrefs);
+      const { error } = await db.from('usuarios').update({ preferencias_ui: userPrefs }).eq('id', currentProfile.id);
+      if (error) showMsg('tMsg', `Erro: ${error.message}`, false);
+      else showMsg('tMsg', msgText || 'Aparência salva no seu perfil!');
+    }
+
+    document.getElementById('btnSavePreset').addEventListener('click', async () => {
+      const nome = document.getElementById('uiPresetName').value.trim();
+      if (!nome) return showMsg('tMsg', 'Dê um nome para guardar a paleta.', false);
+      const novo = {
+        nome,
+        bg: document.getElementById('uiBg').value,
+        surface: document.getElementById('uiSurface').value,
+        accent: document.getElementById('uiCustomAccent').value
+      };
+      userPrefs.presets = [...(userPrefs.presets || []).filter((p) => p.nome.toLowerCase() !== nome.toLowerCase()), novo];
+      userPrefs.tema = 'custom';
+      userPrefs.custom = { bg: novo.bg, surface: novo.surface, accent: novo.accent };
+      document.getElementById('uiPresetName').value = '';
+      renderSavedPresets();
+      await persistUserPrefs(`Paleta "${nome}" guardada e aplicada!`);
+    });
+
+    window.aplicarPreset = async (idx) => {
+      const p = userPrefs.presets?.[idx];
+      if (!p) return;
+      userPrefs.tema = 'custom';
+      userPrefs.custom = { bg: p.bg, surface: p.surface, accent: p.accent };
+      syncThemeFormUI();
+      await persistUserPrefs(`Paleta "${p.nome}" aplicada!`);
+    };
+
+    window.excluirPreset = async (idx) => {
+      userPrefs.presets = (userPrefs.presets || []).filter((_, i) => i !== idx);
+      renderSavedPresets();
+      await persistUserPrefs('Paleta removida.');
+    };
+
+    document.getElementById('temaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const isCustom = document.getElementById('uiTema').value === 'custom';
+      userPrefs = {
+        ...userPrefs,
+        tema: document.getElementById('uiTema').value,
+        accent: !isCustom && document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : '',
+        custom: {
+          bg: document.getElementById('uiBg').value,
+          surface: document.getElementById('uiSurface').value,
+          accent: document.getElementById('uiCustomAccent').value
+        }
+      };
+      await persistUserPrefs('Aparência salva no seu perfil!');
+    });
+
+    // === PERFIL DE COMUNICAÇÃO ===
     document.getElementById('perfilForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!currentProfile) return;
@@ -1094,3 +1530,4 @@
   </script>
 </body>
 </html>
+
