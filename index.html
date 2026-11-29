@@ -106,7 +106,7 @@
 
     nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px; z-index: 20; }
     nav button { background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 0.72rem; border-radius: 8px; }
-    nav button.active { color: var(--accent-light); background: var(--surface-2); }
+    nav button.active { color: var(--text); background: var(--surface-2); box-shadow: inset 0 2px 0 var(--accent-light); }
     nav button span.ico { font-size: 1.15rem; }
   </style>
 </head>
@@ -453,8 +453,8 @@
           <form id="chatForm">
             <textarea id="chatInput" placeholder="Ex: Vale comprar uma máquina de lavar de R$ 1.800 em 10x agora ou esperar? / Qual a melhor taxa de liquidez diária hoje?"></textarea>
             <label class="check-row">
-              <input id="chatBusca" type="checkbox" checked />
-              Pesquisar dados atuais na web (taxas Selic/CDI, Tesouro e preços)
+              <input id="chatBusca" type="checkbox" />
+Busca Google na web (opcional · requer Tier 1; Selic/CDI/IPCA já vêm grátis do BCB)
             </label>
             <button class="btn-primary" id="btnChatSend" type="submit">Consultar J.A.R.V.I.S.</button>
           </form>
@@ -1139,14 +1139,25 @@ const SUPABASE_URL = 'https://qraugqggzlkvqjhdhyuv.supabase.co';
         const { base64, mime } = await fileToPayload(file);
         const res = await callJarvisBrain({ acao: 'ler_comprovante', arquivo_base64: base64, mime_type: mime });
         const ex = res.extraido || {};
-        if (ex.tipo) document.getElementById('lTipo').value = ex.tipo;
-        if (ex.valor) document.getElementById('lValor').value = Number(ex.valor).toFixed(2);
-        if (ex.data_compra) document.getElementById('lData').value = ex.data_compra;
-        if (ex.categoria) document.getElementById('lCategoria').value = ex.categoria;
-        if (ex.descricao) document.getElementById('lDesc').value = ex.descricao;
-        if (ex.total_parcelas) document.getElementById('lParcelas').value = ex.total_parcelas;
-        toggleLancFields();
-        showMsg('compMsg', `Dados preenchidos! Revise a carteira abaixo e clique em Registrar.${ex.observacao ? ' Nota: ' + ex.observacao : ''}`, true);
+if (ex.carteira_id) document.getElementById('lCarteira').value = ex.carteira_id;
+if (ex.tipo) document.getElementById('lTipo').value = ex.tipo;
+if (ex.valor) document.getElementById('lValor').value = Number(ex.valor).toFixed(2);
+if (ex.data_compra) document.getElementById('lData').value = ex.data_compra;
+if (ex.categoria) document.getElementById('lCategoria').value = ex.categoria;
+if (ex.descricao) document.getElementById('lDesc').value = ex.descricao;
+if (ex.total_parcelas) document.getElementById('lParcelas').value = ex.total_parcelas;
+toggleLancFields();
+
+if (ex.modo_leitura === 'SALDO_ATUAL' && typeof ex.diferenca_calculada === 'number') {
+  const d = ex.diferenca_calculada;
+  const infoSaldo = `Print de saldo (${ex.banco_detectado || ex.carteira_nome || 'carteira'}): Banco ${brl.format(ex.saldo_visivel)} vs. Sistema ${brl.format(ex.saldo_sistema)} (dif.: ${d >= 0 ? '+' : ''}${brl.format(d)}).`;
+  const alerta = d === 0
+    ? `${infoSaldo} Saldo já está 100% batido!`
+    : `${infoSaldo} Atenção: só confirme se não houver despesas sem lançar neste período.`;
+  showMsg('compMsg', alerta, true);
+} else {
+  showMsg('compMsg', `Comprovante lido${ex.banco_detectado ? ' (' + ex.banco_detectado + ')' : ''}! Revise os campos abaixo e clique em Registrar.${ex.observacao ? ' Nota: ' + ex.observacao : ''}`, true);
+}
       } catch (err) {
         showMsg('compMsg', `Erro na leitura: ${err.message}`, false);
       } finally {
