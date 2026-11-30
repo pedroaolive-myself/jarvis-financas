@@ -593,7 +593,71 @@ function fileToPayload(file) {
     img.src = url;
   });
 }
+async function processarComprovanteIA(file) {
+  if (!file) return showMsg('compMsg', 'Selecione uma imagem ou PDF primeiro.', false);
+  const btn = document.getElementById('btnLerComp');
+  if (btn) { btn.disabled = true; btn.textContent = 'Lendo comprovante...'; }
+  showMsg('compMsg', `Enviando "${file.name}" para o cérebro do J.A.R.V.I.S....`, true);
+  try {
+    const { base64, mime } = await fileToPayload(file);
+    const res = await callJarvisBrain({ acao: 'ler_comprovante', arquivo_base64: base64, mime_type: mime });
+    const ex = res.extraido || {};
+    if (ex.carteira_id) document.getElementById('lCarteira').value = ex.carteira_id;
+    if (ex.tipo) document.getElementById('lTipo').value = ex.tipo;
+    if (ex.valor) document.getElementById('lValor').value = Number(ex.valor).toFixed(2);
+    if (ex.data_compra) document.getElementById('lData').value = ex.data_compra;
+    if (ex.categoria) document.getElementById('lCategoria').value = ex.categoria;
+    if (ex.descricao) document.getElementById('lDesc').value = ex.descricao;
+    if (ex.total_parcelas) document.getElementById('lParcelas').value = ex.total_parcelas;
+    toggleLancFields();
 
+    if (ex.modo_leitura === 'SALDO_ATUAL' && typeof ex.diferenca_calculada === 'number') {
+      const d = ex.diferenca_calculada;
+      const infoSaldo = `Print de saldo (${ex.banco_detectado || ex.carteira_nome || 'carteira'}): Banco ${brl.format(ex.saldo_visivel)} vs. Sistema ${brl.format(ex.saldo_sistema)} (dif.: ${d >= 0 ? '+' : ''}${brl.format(d)}).`;
+      showMsg('compMsg', d === 0 ? `${infoSaldo} Saldo já está 100% batido!` : `${infoSaldo} Só confirme se não houver despesas sem lançar neste período.`, true);
+    } else {
+      showMsg('compMsg', `Comprovante lido${ex.banco_detectado ? ' (' + ex.banco_detectado + ')' : ''}! Revise abaixo e clique em Registrar.${ex.observacao ? ' Nota: ' + ex.observacao : ''}`, true);
+    }
+  } catch (err) {
+    showMsg('compMsg', `Erro na leitura: ${err.message}`, false);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Ler Comprovante com IA'; }
+  }
+}
+
+async function checkSharedInbox() {
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open('jarvis-share-inbox');
+    const key = new URL('./__shared_file__', window.location.href).href;
+    const res = await cache.match(key);
+    if (!res) return;
+
+    const blob = await res.blob();
+    const mime = res.headers.get('Content-Type') || blob.type || 'image/jpeg';
+    const rawName = res.headers.get('X-File-Name') || 'comprovante.jpg';
+    const fileName = decodeURIComponent(rawName);
+    await cache.delete(key);
+
+    if (window.location.search.includes('shared=1')) {
+      history.replaceState({}, '', './index.html');
+    }
+
+    const file = new File([blob], fileName, { type: mime });
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      const input = document.getElementById('compFile');
+      if (input) input.files = dt.files;
+    } catch {}
+
+    switchTab('lancar');
+    await processarComprovanteIA(file);
+  } catch (err) {
+    console.error('Erro ao ler arquivo compartilhado:', err);
+  }
+                           }
+  
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('extFilterCart')?.addEventListener('change', renderExtrato);
   document.getElementById('extFilterTipo')?.addEventListener('change', renderExtrato);
@@ -677,40 +741,10 @@ document.addEventListener('DOMContentLoaded', () => {
     else { closeModal('editWalletModal'); initSession(); }
   });
 
-  document.getElementById('btnLerComp')?.addEventListener('click', async () => {
-    const file = document.getElementById('compFile').files?.[0];
-    if (!file) return showMsg('compMsg', 'Selecione uma imagem ou PDF primeiro.', false);
-    const btn = document.getElementById('btnLerComp');
-    btn.disabled = true;
-    btn.textContent = 'Lendo comprovante...';
-    showMsg('compMsg', 'Enviando para o cérebro do J.A.R.V.I.S....', true);
-    try {
-      const { base64, mime } = await fileToPayload(file);
-      const res = await callJarvisBrain({ acao: 'ler_comprovante', arquivo_base64: base64, mime_type: mime });
-      const ex = res.extraido || {};
-      if (ex.carteira_id) document.getElementById('lCarteira').value = ex.carteira_id;
-      if (ex.tipo) document.getElementById('lTipo').value = ex.tipo;
-      if (ex.valor) document.getElementById('lValor').value = Number(ex.valor).toFixed(2);
-      if (ex.data_compra) document.getElementById('lData').value = ex.data_compra;
-      if (ex.categoria) document.getElementById('lCategoria').value = ex.categoria;
-      if (ex.descricao) document.getElementById('lDesc').value = ex.descricao;
-      if (ex.total_parcelas) document.getElementById('lParcelas').value = ex.total_parcelas;
-      toggleLancFields();
+  document.getElementById('btnLerComp')?.addEventListener('click', () => {
+  processarComprovanteIA(document.getElementById('compFile').files?.[0]);
+});
 
-      if (ex.modo_leitura === 'SALDO_ATUAL' && typeof ex.diferenca_calculada === 'number') {
-        const d = ex.diferenca_calculada;
-        const infoSaldo = `Print de saldo (${ex.banco_detectado || ex.carteira_nome || 'carteira'}): Banco ${brl.format(ex.saldo_visivel)} vs. Sistema ${brl.format(ex.saldo_sistema)} (dif.: ${d >= 0 ? '+' : ''}${brl.format(d)}).`;
-        showMsg('compMsg', d === 0 ? `${infoSaldo} Saldo já está 100% batido!` : `${infoSaldo} Só confirme se não houver despesas sem lançar neste período.`, true);
-      } else {
-        showMsg('compMsg', `Comprovante lido${ex.banco_detectado ? ' (' + ex.banco_detectado + ')' : ''}! Revise abaixo e clique em Registrar.${ex.observacao ? ' Nota: ' + ex.observacao : ''}`, true);
-      }
-    } catch (err) {
-      showMsg('compMsg', `Erro na leitura: ${err.message}`, false);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Ler Comprovante com IA';
-    }
-  });
 
   document.getElementById('lancamentoForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
