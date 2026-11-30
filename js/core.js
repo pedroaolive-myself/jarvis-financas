@@ -511,6 +511,7 @@ window.VoiceHub?.refreshPushStatusUI?.();
   try { rerenderAllVisuals(); } catch (e) { console.error(e); }
   try { renderDiretrizes(dirRes.data || []); renderPrioridades(prioCache); renderPermissoes(usuariosCache); } catch (e) { console.error(e); }
   try { renderAgentHub(); renderCodigoConduta(); renderAgentesConfig(); renderAuditoriaList(); loadChatSessionHistory(); } catch (e) { console.error(e); }
+  try { if (typeof checkSharedInbox === 'function') await checkSharedInbox(); } catch (e) { console.error(e); }
 }
 
 function rerenderAllVisuals() {
