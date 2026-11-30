@@ -77,7 +77,10 @@ window.VoiceHub = (() => {
 
   async function refreshPushStatusUI() {
     const statusEl = document.getElementById('pushStatusBadge');
+    const btnEnable = document.getElementById('btnEnablePush');
+    const btnLocal = document.getElementById('btnTestLocal');
     if (!statusEl) return;
+
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
       statusEl.textContent = 'Indisponível neste navegador';
       statusEl.className = 'badge b-warn';
@@ -89,12 +92,18 @@ window.VoiceHub = (() => {
         reg.pushManager.getSubscription(),
         getActiveSwVersion(reg)
       ]);
-      const swOk = swVer === 'jarvis-v14';
-      if (sub && swOk) {
+      const swNum = Number((swVer || '').match(/jarvis-v(\d+)/)?.[1] || 0);
+      const swOk = swNum >= 14;
+      const isReady = Boolean(sub && swOk);
+
+      btnEnable?.classList.toggle('hidden', isReady);
+      btnLocal?.classList.toggle('hidden', isReady);
+
+      if (isReady) {
         statusEl.textContent = `Ativo · ${swVer}`;
         statusEl.className = 'badge b-ok';
       } else if (!swOk) {
-        statusEl.textContent = `SW ${swVer} (reabra o app)`;
+        statusEl.textContent = `SW ${swVer} (atualize/reabra)`;
         statusEl.className = 'badge b-danger';
       } else {
         statusEl.textContent = `Inativo · ${swVer}`;
@@ -118,13 +127,16 @@ window.VoiceHub = (() => {
       return showMsg('pushMsg', `Permissão de notificação está "${perm}" no aparelho.`, false);
     }
 
-    showMsg('pushMsg', 'Atualizando motor local (SW) e registrando chave...', true);
+    showMsg('pushMsg', 'Verificando motor local (SW) e registrando chave...', true);
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
       await reg.update().catch(() => {});
+      await navigator.serviceWorker.ready;
+
       const swVer = await getActiveSwVersion(reg);
-      if (swVer !== 'jarvis-v14') {
-        showMsg('pushMsg', `O celular ainda está segurando o motor "${swVer}". Feche o app completamente e abra novamente antes de ativar.`, false);
+      const swNum = Number((swVer || '').match(/jarvis-v(\d+)/)?.[1] || 0);
+      if (swNum < 14) {
+        showMsg('pushMsg', `Motor ainda em "${swVer}". Confirme se o sw.js v14+ foi salvo no GitHub, feche o app e abra novamente.`, false);
         refreshPushStatusUI();
         return;
       }
@@ -158,7 +170,7 @@ window.VoiceHub = (() => {
 
       if (dbErr) throw new Error(dbErr.message);
 
-      showMsg('pushMsg', `Ativado em ${label} (${swVer})! Agora teste "Aviso Local" e depois "Push de Teste".`, true);
+      showMsg('pushMsg', `Alertas ativados em ${label} (${swVer})! Agora clique em "Enviar Push de Teste".`, true);
       refreshPushStatusUI();
     } catch (err) {
       showMsg('pushMsg', `Erro ao ativar: ${err.message}`, false);
