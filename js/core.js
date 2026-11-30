@@ -86,6 +86,7 @@ let auditoriaCache = [];
 let diasPlanoCache = null;
 let expandedWallets = new Set();
 let activeAgent = localStorage.getItem('jarvis_active_agent') || 'jarvis';
+let activeFolder = localStorage.getItem('jarvis_active_folder') || 'Geral';
 let privacyMode = localStorage.getItem('jarvis_privacy') === '1';
 let userPrefs = {
   tema: 'jarvis-dark',
