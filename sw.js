@@ -1,14 +1,14 @@
-const CACHE_NAME = 'jarvis-v15';
+const CACHE_NAME = 'jarvis-v16';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=14',
-  './js/core.js?v=14',
-  './js/finance.js?v=14',
-  './js/voice.js?v=14',
-  './js/health.js?v=14',
-  './js/council.js?v=14'
+  './css/style.css?v=16',
+  './js/core.js?v=16',
+  './js/finance.js?v=16',
+  './js/voice.js?v=16',
+  './js/health.js?v=16',
+  './js/council.js?v=16'
 ];
 
 self.addEventListener('install', (e) => {
@@ -36,9 +36,34 @@ self.addEventListener('message', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
+
+  // === WEB SHARE TARGET (RECEBE COMPROVANTE COMPARTILHADO PELO ANDROID) ===
+  if (e.request.method === 'POST' && url.pathname.endsWith('/share-target')) {
+    e.respondWith((async () => {
+      try {
+        const formData = await e.request.formData();
+        const file = formData.get('comprovante');
+        if (file && typeof file !== 'string') {
+          const cache = await caches.open('jarvis-share-inbox');
+          await cache.put(
+            new URL('./__shared_file__', self.location.href).href,
+            new Response(file, {
+              headers: {
+                'Content-Type': file.type || 'application/octet-stream',
+                'X-File-Name': encodeURIComponent(file.name || 'comprovante.jpg')
+              }
+            })
+          );
+        }
+      } catch {}
+      return Response.redirect(new URL('./index.html?shared=1', self.location.href).href, 303);
+    })());
+    return;
+  }
+
+  if (e.request.method !== 'GET') return;
 
   e.respondWith(
     fetch(e.request)
@@ -52,6 +77,7 @@ self.addEventListener('fetch', (e) => {
       .catch(() => caches.match(e.request))
   );
 });
+
 
 // === RECEBIMENTO DE ALERTAS PROATIVOS (MESMO COM O APP FECHADO) ===
 self.addEventListener('push', (e) => {
