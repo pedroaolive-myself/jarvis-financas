@@ -1,4 +1,4 @@
-// === HUB DO CONSELHO, CHAT MULTIAGENTE & AÇÕES DE MENSAGEM ===
+// === HUB DO CONSELHO, CHAT MULTIAGENTE, PASTAS, AKÁSHICA & AÇÃO UI ===
 const chatMsgStore = new Map();
 let chatMsgSeq = 0;
 let pendingEditAuditId = null;
@@ -16,6 +16,25 @@ function getAgentMeta(slug) {
   return agentesCache.find((a) => a.slug === slug)
     || AGENT_FALLBACKS.find((a) => a.slug === slug)
     || AGENT_FALLBACKS[0];
+}
+
+function getFolderKey(slug) { return `jarvis_folders_${slug}`; }
+
+function getAgentFolders(slug) {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(getFolderKey(slug)) || '[]'); } catch {}
+  const fromDb = auditoriaCache
+    .filter((r) => r.agente_principal === slug && r.pasta)
+    .map((r) => r.pasta);
+  return Array.from(new Set(['Geral', activeFolder, ...saved, ...fromDb].filter(Boolean)));
+}
+
+function renderFolderSelector() {
+  const sel = document.getElementById('chatFolderSelect');
+  if (!sel) return;
+  const folders = getAgentFolders(activeAgent);
+  if (!folders.includes(activeFolder)) activeFolder = 'Geral';
+  sel.innerHTML = folders.map((f) => `<option value="${esc(f)}" ${f === activeFolder ? 'selected' : ''}>📁 ${esc(f)}</option>`).join('');
 }
 
 function registerChatMsg(meta) {
@@ -108,7 +127,7 @@ window.retryChatMsg = async (mid) => {
     renderAuditoriaList();
     renderStageSessions();
   }
-  loadChatSessionHistory();
+  await loadChatSessionHistory();
   await sendChatMessage(item.userText);
 };
 
@@ -131,6 +150,55 @@ function clearEditState() {
 window.cancelEditChatMsg = () => {
   clearEditState();
   document.getElementById('chatInput').value = '';
+};
+
+// === EXECUTOR DE AÇÕES DE INTERFACE (acao_ui) & FILA DE DISPOSITIVOS ===
+async function handleUiAction(acao, originAgentMeta, fullReplyText) {
+  if (!acao || !acao.tipo) return;
+  const color = originAgentMeta?.visual_config?.cor_primaria || '#2563eb';
+  const toastText = acao.resumo_handoff || fullReplyText || 'Ação executada.';
+
+  if (acao.tipo === 'REDIRECIONAR_SESSAO' && acao.agente_destino) {
+    const dest = acao.agente_destino;
+    const perms = getMyPerms();
+    if (dest !== 'conselho' && perms[dest] === false) return;
+
+    activeAgent = dest;
+    localStorage.setItem('jarvis_active_agent', dest);
+    if (acao.pasta) {
+      activeFolder = acao.pasta;
+      localStorage.setItem('jarvis_active_folder', activeFolder);
+    }
+    if (acao.sessao_tag === 'nova') {
+      rotateSessionTag(dest);
+    } else if (acao.sessao_tag) {
+      localStorage.setItem(`jarvis_sess_${dest}`, acao.sessao_tag);
+    }
+
+    renderAgentHub();
+    await loadChatSessionHistory();
+    window.VoiceHub?.showHandoffToast(`↗ ${originAgentMeta.nome} → ${getAgentMeta(dest).nome}`, fullReplyText || toastText, color);
+  } else if (acao.tipo === 'ABRIR_ABA' && acao.aba) {
+    switchTab(acao.aba);
+    window.VoiceHub?.showHandoffToast(`⚡ ${originAgentMeta.nome}`, toastText, color);
+  } else if (acao.tipo === 'SIMULAR_INVESTIMENTO') {
+    if (typeof acao.aporte_mensal === 'number') document.getElementById('simAporte').value = acao.aporte_mensal.toFixed(2);
+    if (acao.meses && [6, 12, 24].includes(acao.meses)) document.getElementById('simMeses').value = String(acao.meses);
+    switchTab('invest');
+    renderInvestDashboard();
+    window.VoiceHub?.showHandoffToast(`📈 ${originAgentMeta.nome}`, toastText, color);
+  }
+}
+
+window.decidirComandoDispositivo = async (cmdId, novoStatus, btnEl) => {
+  const { error } = await db.from('fila_comandos').update({ status: novoStatus }).eq('id', cmdId);
+  if (error) return alert(`Erro: ${error.message}`);
+  const wrap = btnEl?.closest('.cmd-card');
+  if (wrap) {
+    wrap.innerHTML = novoStatus === 'PENDENTE'
+      ? '<strong style="color:var(--ok)">✓ Autorizado — aguardando execução pelo dispositivo.</strong>'
+      : '<span style="color:var(--muted)">✕ Comando cancelado por você.</span>';
+  }
 };
 
 function renderAgentHub() {
@@ -217,6 +285,7 @@ function renderAgentHub() {
   const radarCard = document.getElementById('radarGlobalCard');
   if (radarCard) radarCard.classList.toggle('hidden', activeAgent !== 'jarvis' || perms.jarvis === false);
 
+  renderFolderSelector();
   renderStageSessions();
 }
 
@@ -249,38 +318,44 @@ function renderStageSessions() {
       .replace(/^\s*\[(?:analitico|analítico|ciencia|ciência)\]\s*/i, '')
       .replace(/\s+/g, ' ')
       .trim();
-    const title = firstMsg.length > 46 ? firstMsg.slice(0, 46) + '…' : firstMsg;
-    return { tag, title, lastDate: rows[0]?.criado_em, count: rows.length };
+    const title = firstMsg.length > 42 ? firstMsg.slice(0, 42) + '…' : firstMsg;
+    const pasta = rows[0]?.pasta || 'Geral';
+    return { tag, title, pasta, lastDate: rows[0]?.criado_em, count: rows.length };
   });
 
   box.innerHTML = sessions.map((s) => `
-    <button type="button" class="session-item ${s.tag === currentTag ? 'active' : ''}" onclick="selectSessionTag('${esc(s.tag)}')">
-      <span class="session-title">${esc(s.title)}</span>
+    <button type="button" class="session-item ${s.tag === currentTag ? 'active' : ''}" onclick="selectSessionTag('${esc(s.tag)}', '${esc(s.pasta)}')">
+      <span class="session-title">[${esc(s.pasta)}] ${esc(s.title)}</span>
       <span class="session-meta">${s.count}x · ${brDateTime(s.lastDate)}</span>
     </button>`).join('');
 }
 
-window.selectSessionTag = (tag) => {
+window.selectSessionTag = async (tag, pasta) => {
   clearEditState();
   localStorage.setItem(`jarvis_sess_${activeAgent}`, tag);
-  loadChatSessionHistory();
+  if (pasta) {
+    activeFolder = pasta;
+    localStorage.setItem('jarvis_active_folder', activeFolder);
+    renderFolderSelector();
+  }
+  await loadChatSessionHistory();
   renderStageSessions();
   closeStageMenu();
 };
 
-window.selectAgent = (slug) => {
+window.selectAgent = async (slug) => {
   clearEditState();
   activeAgent = slug;
   localStorage.setItem('jarvis_active_agent', slug);
   closeStageMenu();
   renderAgentHub();
-  loadChatSessionHistory();
+  await loadChatSessionHistory();
 };
 
 window.runAgentChip = (idx) => {
   const chip = (AGENT_CHIPS[activeAgent] || [])[idx];
   closeStageMenu();
-  if (chip) sendChatMessage(chip.msg);
+  if (chip) sendChatMessage(chip.msg, { originChannel: 'text' });
 };
 
 function appendChat(role, html, actionMeta = null) {
@@ -311,52 +386,21 @@ function buildCouncilHtml(conselho, auditoriaId, decisaoAtual = 'PENDENTE', nota
     : '';
 
   const poseidonBlock = c.athena_autorizou_poseidon && c.ataque_poseidon
-    ? `
-      <div class="opinion-box" style="border-left-color:#ef4444">
-        <div class="opinion-label" style="color:#ef4444">
-          <span>🔱 P.O.S.E.I.D.O.N. (Autorizado por A.T.H.E.N.A.)</span>
-          <span class="badge b-danger">Teste de Estresse</span>
-        </div>
-        <div>${formatAiText(c.ataque_poseidon)}</div>
-      </div>`
-    : `
-      <div class="opinion-box" style="border-left-color:#64748b">
-        <div class="opinion-label" style="color:var(--muted)"><span>🔱 P.O.S.E.I.D.O.N. Retido</span></div>
-        <div class="item-sub" style="margin:0">${formatAiText(c.motivo_poseidon || 'A.T.H.E.N.A. não julgou necessário acionar atrito adversarial neste caso.')}</div>
-      </div>`;
+    ? `<div class="opinion-box" style="border-left-color:#ef4444"><div class="opinion-label" style="color:#ef4444"><span>🔱 P.O.S.E.I.D.O.N. (Autorizado)</span><span class="badge b-danger">Red Team</span></div><div>${formatAiText(c.ataque_poseidon)}</div></div>`
+    : `<div class="opinion-box" style="border-left-color:#64748b"><div class="opinion-label" style="color:var(--muted)"><span>🔱 P.O.S.E.I.D.O.N. Retido</span></div><div class="item-sub" style="margin:0">${formatAiText(c.motivo_poseidon || 'Sem necessidade de atrito adversarial.')}</div></div>`;
 
   const voteControls = auditoriaId
-    ? `
-      <div class="vote-bar" data-audit-vote="${esc(auditoriaId)}">
-        <button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','APROVADA')">✓ Aprovar</button>
-        <button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','MODIFICADA')">✎ Modificar</button>
-        <button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','REJEITADA')">✕ Rejeitar</button>
-      </div>`
+    ? `<div class="vote-bar"><button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','APROVADA')">✓ Aprovar</button><button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','MODIFICADA')">✎ Modificar</button><button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','REJEITADA')">✕ Rejeitar</button></div>`
     : '';
 
   return `
     <div class="council-card">
-      <div class="council-head">
-        <strong>⚖️ Deliberação do Conselho</strong>
-        <div class="actions-row">${empTxt}<span class="badge ${statusBadge[0]}">${statusBadge[1]}</span></div>
-      </div>
-      <div class="opinion-box" style="border-left-color:#10b981">
-        <div class="opinion-label" style="color:#10b981"><span>J.A.R.V.I.S. · Material & Caixa</span></div>
-        <div>${formatAiText(c.parecer_jarvis || 'Sem parecer.')}</div>
-      </div>
-      <div class="opinion-box" style="border-left-color:#06b6d4">
-        <div class="opinion-label" style="color:#06b6d4"><span>🩺 R.A.T.C.H.E.T. · Saúde & Bem-Estar</span></div>
-        <div>${formatAiText(c.parecer_ratchet || 'Sem impacto clínico relevante.')}</div>
-      </div>
-      <div class="opinion-box" style="border-left-color:#cbd5e1">
-        <div class="opinion-label" style="color:#cbd5e1"><span>A.L.F.R.E.D. · Técnico & Segurança</span></div>
-        <div>${formatAiText(c.parecer_alfred || 'Sem parecer.')}</div>
-      </div>
+      <div class="council-head"><strong>⚖️ Deliberação do Conselho</strong><div class="actions-row">${empTxt}<span class="badge ${statusBadge[0]}">${statusBadge[1]}</span></div></div>
+      <div class="opinion-box" style="border-left-color:#10b981"><div class="opinion-label" style="color:#10b981"><span>J.A.R.V.I.S. · Material & Caixa</span></div><div>${formatAiText(c.parecer_jarvis || 'Sem parecer.')}</div></div>
+      <div class="opinion-box" style="border-left-color:#06b6d4"><div class="opinion-label" style="color:#06b6d4"><span>🩺 R.A.T.C.H.E.T. · Saúde & Bem-Estar</span></div><div>${formatAiText(c.parecer_ratchet || 'Sem impacto clínico relevante.')}</div></div>
+      <div class="opinion-box" style="border-left-color:#cbd5e1"><div class="opinion-label" style="color:#cbd5e1"><span>A.L.F.R.E.D. · Técnico & Segurança</span></div><div>${formatAiText(c.parecer_alfred || 'Sem parecer.')}</div></div>
       ${poseidonBlock}
-      <div class="opinion-box" style="border-left-color:#2563eb">
-        <div class="opinion-label" style="color:#60a5fa"><span>🦉 A.T.H.E.N.A. · Presidência & Contramedida</span></div>
-        <div>${formatAiText(c.parecer_athena || 'Sem parecer.')}</div>
-      </div>
+      <div class="opinion-box" style="border-left-color:#2563eb"><div class="opinion-label" style="color:#60a5fa"><span>🦉 A.T.H.E.N.A. · Presidência</span></div><div>${formatAiText(c.parecer_athena || 'Sem parecer.')}</div></div>
       <div class="synthesis-box">
         <div class="opinion-label" style="color:#d4af37"><span>Síntese Final para Decisão Soberana</span></div>
         <div>${formatAiText(c.sintese_final || '')}</div>
@@ -370,7 +414,7 @@ function buildCouncilHtml(conselho, auditoriaId, decisaoAtual = 'PENDENTE', nota
 window.registrarDecisaoHumana = async (auditId, decisao) => {
   let nota = null;
   if (decisao === 'MODIFICADA' || decisao === 'REJEITADA') {
-    const resPrompt = prompt(`Deseja registrar o motivo/ajuste da decisão (${decisao})? (opcional)`, '');
+    const resPrompt = prompt(`Motivo/ajuste da decisão (${decisao})? (opcional)`, '');
     if (resPrompt === null) return;
     nota = resPrompt.trim() || null;
   }
@@ -378,35 +422,43 @@ window.registrarDecisaoHumana = async (auditId, decisao) => {
     .from('auditoria_conselho')
     .update({ decisao_humana: decisao, nota_humana: nota, decidido_em: new Date().toISOString() })
     .eq('id', auditId);
-
-  if (error) return alert(`Erro ao registrar decisão: ${error.message}`);
+  if (error) return alert(`Erro: ${error.message}`);
 
   const row = auditoriaCache.find((a) => a.id === auditId);
-  if (row) {
-    row.decisao_humana = decisao;
-    row.nota_humana = nota;
-    row.decidido_em = new Date().toISOString();
-  }
-  loadChatSessionHistory();
+  if (row) { row.decisao_humana = decisao; row.nota_humana = nota; row.decidido_em = new Date().toISOString(); }
+  await loadChatSessionHistory();
   renderAuditoriaList();
 };
 
-function loadChatSessionHistory() {
+async function loadChatSessionHistory() {
   const box = document.getElementById('chatHistory');
   if (!box) return;
   chatMsgStore.clear();
   const sessTag = getSessionTag(activeAgent);
-  const rows = auditoriaCache
+  let rows = auditoriaCache
     .filter((r) => r.agente_principal === activeAgent && r.sessao_tag === sessTag)
-    .slice(0, 12)
+    .slice(0, 15)
     .reverse();
+
+  // Fallback para sessões antigas redirecionadas pela A.T.H.E.N.A. fora das últimas 120 trocas
+  if (!rows.length && currentProfile && sessTag !== 'padrao') {
+    const { data: oldRows } = await db
+      .from('auditoria_conselho')
+      .select('*')
+      .eq('usuario_id', currentProfile.id)
+      .eq('agente_principal', activeAgent)
+      .eq('sessao_tag', sessTag)
+      .order('criado_em', { ascending: true })
+      .limit(20);
+    if (Array.isArray(oldRows) && oldRows.length) rows = oldRows;
+  }
 
   box.innerHTML = '';
   if (!rows.length) {
     const meta = getAgentMeta(activeAgent);
     const saudacao = activeAgent === 'conselho'
-      ? 'Conselho pronto para deliberação. Apresente o dilema para receber os pareceres estruturados e exercer seu voto soberano.'
-      : `${meta.nome} conectado(a) na sessão atual. Código de Conduta ativo e memória contínua pronta.`;
+      ? 'Conselho pronto para deliberação. Apresente o dilema para receber os pareceres e exercer seu voto soberano.'
+      : `${meta.nome} conectado(a) na pasta "${activeFolder}". Código de Conduta ativo e memória contínua pronta.`;
     appendChat('ai', esc(saudacao));
     return;
   }
@@ -424,52 +476,75 @@ function loadChatSessionHistory() {
   });
 }
 
-async function sendChatMessage(mensagem) {
+async function sendChatMessage(mensagem, opts = {}) {
   const texto = String(mensagem || '').trim();
   if (!texto) return;
+  const originChannel = opts.originChannel || 'text';
   const btn = document.getElementById('btnChatSend');
   const sessTag = getSessionTag(activeAgent);
+  const originMeta = getAgentMeta(activeAgent);
 
   const userMsg = appendChat('user', esc(texto));
   const isConselho = activeAgent === 'conselho';
   const aiMsg = appendChat('ai', isConselho
     ? '<em>Convocando os 5 agentes sob o Código de Conduta...</em>'
-    : `<em>Consultando ${esc(getAgentMeta(activeAgent).nome)}...</em>`);
+    : `<em>Consultando ${esc(originMeta.nome)}...</em>`);
 
   btn.disabled = true;
   try {
     if (isConselho) {
       const convocarPoseidon = document.getElementById('chatForcePoseidon').checked;
-      const res = await callJarvisBrain({ acao: 'conselho', mensagem: texto, sessao_tag: sessTag, convocar_poseidon: convocarPoseidon });
+      const res = await callJarvisBrain({
+        acao: 'conselho', mensagem: texto, sessao_tag: sessTag, pasta: activeFolder, convocar_poseidon: convocarPoseidon
+      });
       aiMsg.bubble.innerHTML = buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', '');
       userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
       aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: formatCouncilPlainText(res.conselho), userText: texto }));
       auditoriaCache.unshift({
         id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'CONSELHO',
-        agente_principal: 'conselho', sessao_tag: sessTag, mensagem_usuario: texto,
+        agente_principal: 'conselho', pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
         resposta_sintese: res.conselho?.sintese_final || '', pareceres_json: res.conselho,
         poseidon_acionado: Boolean(res.conselho?.athena_autorizou_poseidon),
         desempate_por: res.conselho?.desempate_por || null, decisao_humana: 'PENDENTE',
         nota_humana: null, modelo_utilizado: res.modelo_utilizado || '', criado_em: new Date().toISOString()
       });
+      window.VoiceHub?.deliverResponse(originMeta, res.conselho?.sintese_final || '', originChannel);
     } else {
       const usarBusca = document.getElementById('chatBusca').checked;
       const modoAnalitico = ['athena', 'ratchet'].includes(activeAgent) && document.getElementById('chatAnalitico')?.checked === true;
       const res = await callJarvisBrain({
-        acao: 'consultar', agente: activeAgent, mensagem: texto,
-        sessao_tag: sessTag, usar_busca: usarBusca, modo_analitico: modoAnalitico
+        acao: 'consultar', agente: activeAgent, mensagem: texto, pasta: activeFolder,
+        sessao_tag: sessTag, usar_busca: usarBusca, modo_analitico: modoAnalitico, modo_voz: originChannel === 'voice'
       });
       const aiText = res.resposta || 'Sem resposta.';
-      aiMsg.bubble.innerHTML = formatAiText(aiText) + renderSourcesHtml(res.fontes);
+      let extraCmdHtml = '';
+      if (res.acao_ui?.tipo === 'COMANDO_ENFILEIRADO' && res.acao_ui.comando_id) {
+        extraCmdHtml = `
+          <div class="cmd-card">
+            <strong>⚡ Ação proposta para ${esc(res.acao_ui.alvo_dispositivo)}:</strong> ${esc(res.acao_ui.comando_nome)}<br>
+            <span class="item-sub">${esc(res.acao_ui.resumo_handoff || '')}</span>
+            <div class="vote-bar">
+              <button type="button" class="btn-ok" onclick="decidirComandoDispositivo('${esc(res.acao_ui.comando_id)}','PENDENTE',this)">✓ Autorizar</button>
+              <button type="button" class="btn-danger" onclick="decidirComandoDispositivo('${esc(res.acao_ui.comando_id)}','CANCELADO',this)">✕ Cancelar</button>
+            </div>
+          </div>`;
+      }
+
+      aiMsg.bubble.innerHTML = formatAiText(aiText) + extraCmdHtml + renderSourcesHtml(res.fontes);
       userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
       aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: aiText, userText: texto }));
       auditoriaCache.unshift({
         id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'INDIVIDUAL',
-        agente_principal: activeAgent, sessao_tag: sessTag, mensagem_usuario: texto,
+        agente_principal: activeAgent, pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
         resposta_sintese: aiText, pareceres_json: null, poseidon_acionado: activeAgent === 'poseidon',
         desempate_por: null, decisao_humana: 'INFORMATIVO', nota_humana: null,
         modelo_utilizado: res.modelo_utilizado || '', criado_em: new Date().toISOString()
       });
+
+      window.VoiceHub?.deliverResponse(originMeta, aiText, originChannel);
+      if (res.acao_ui && res.acao_ui.tipo !== 'COMANDO_ENFILEIRADO') {
+        await handleUiAction(res.acao_ui, originMeta, aiText);
+      }
     }
     renderAuditoriaList();
     renderStageSessions();
@@ -480,11 +555,58 @@ async function sendChatMessage(mensagem) {
   } finally {
     btn.disabled = false;
     const box = document.getElementById('chatHistory');
-    box.scrollTop = box.scrollHeight;
+    if (box) box.scrollTop = box.scrollHeight;
   }
 }
 
-window.quickAsk = (pergunta) => sendChatMessage(pergunta);
+window.quickAsk = (pergunta) => sendChatMessage(pergunta, { originChannel: 'text' });
+
+// === ANEXO RÁPIDO NA BIBLIOTECA AKÁSHICA (DRIVE -> APPS SCRIPT -> SUPABASE) ===
+function readFileBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+    reader.onerror = () => reject(new Error('Falha ao ler arquivo.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleAkashicAttach(file) {
+  if (!file) return;
+  if (file.size > 4.5 * 1024 * 1024) {
+    window.VoiceHub?.showHandoffToast('Arquivo acima de 4,5 MB', 'Para arquivos grandes, coloque direto na pasta Biblioteca_Akashica do Google Drive (sincronização automática).', '#f59e0b');
+    return;
+  }
+  const sessTag = getSessionTag(activeAgent);
+  const loading = appendChat('ai', `<em>📎 Enviando "${esc(file.name)}" para o Google Drive (${esc(activeFolder)}) e indexando na Biblioteca Akáshica...</em>`);
+  try {
+    const b64 = await readFileBase64(file);
+    const res = await callJarvisBrain({
+      acao: 'anexar_akashica',
+      agente: activeAgent === 'conselho' ? 'athena' : activeAgent,
+      pasta: activeFolder,
+      sessao_tag: sessTag,
+      nome_arquivo: file.name,
+      mime_type: file.type || 'application/octet-stream',
+      arquivo_base64: b64
+    });
+    loading.bubble.innerHTML = formatAiText(res.registro_chat || 'Anexo salvo no Drive e indexado.') +
+      (res.drive_url ? `<div class="sources-wrap"><a class="source-link" href="${esc(res.drive_url)}" target="_blank" rel="noopener">📁 Abrir no Google Drive</a></div>` : '');
+    auditoriaCache.unshift({
+      id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'INDIVIDUAL',
+      agente_principal: activeAgent === 'conselho' ? 'athena' : activeAgent,
+      pasta: activeFolder, sessao_tag: sessTag,
+      mensagem_usuario: `📎 Anexou "${res.nome_arquivo || file.name}" na pasta "${activeFolder}"`,
+      resposta_sintese: res.registro_chat || '', pareceres_json: null,
+      poseidon_acionado: false, desempate_por: null, decisao_humana: 'INFORMATIVO',
+      nota_humana: null, modelo_utilizado: 'akashic-drive-bridge', criado_em: new Date().toISOString()
+    });
+    renderStageSessions();
+    renderAuditoriaList();
+  } catch (err) {
+    loading.bubble.innerHTML = `<span style="color:var(--danger)">Erro ao anexar: ${esc(err.message)}</span>`;
+  }
+}
 
 // === RADAR GLOBAL DE OPORTUNIDADES ===
 function renderPrioridades(list) {
@@ -523,12 +645,7 @@ function renderCodigoConduta() {
   box.innerHTML = codigoCondutaCache.map((c) => `
     <div class="list-item" style="align-items:flex-start;opacity:${c.ativa === false ? '0.55' : '1'}">
       <div>
-        <div class="item-title">
-          #${c.ordem} ${esc(c.titulo)}
-          <span class="badge b-free">${esc(c.escopo)}</span>
-          ${c.petrea ? '<span class="badge b-warn">Pétrea</span>' : ''}
-          ${c.ativa === false ? '<span class="badge b-danger">Inativa</span>' : ''}
-        </div>
+        <div class="item-title">#${c.ordem} ${esc(c.titulo)} <span class="badge b-free">${esc(c.escopo)}</span> ${c.petrea ? '<span class="badge b-warn">Pétrea</span>' : ''} ${c.ativa === false ? '<span class="badge b-danger">Inativa</span>' : ''}</div>
         <div class="item-sub">${esc(c.clausula)}</div>
       </div>
       <div class="actions-row" style="flex-shrink:0">
@@ -554,12 +671,10 @@ window.openEditClause = (id) => {
 };
 
 window.deleteClause = async (id, isPetrea) => {
-  const aviso = isPetrea
-    ? 'ATENÇÃO: esta é uma Cláusula Pétrea do Código de Conduta. Tem certeza absoluta que deseja excluí-la?'
-    : 'Excluir esta cláusula do Código de Conduta?';
+  const aviso = isPetrea ? 'ATENÇÃO: Cláusula Pétrea. Tem certeza absoluta que deseja excluí-la?' : 'Excluir esta cláusula?';
   if (!confirm(aviso)) return;
   const { error } = await db.from('codigo_conduta').delete().eq('id', id);
-  if (error) alert(`Erro ao excluir: ${error.message}`);
+  if (error) alert(`Erro: ${error.message}`);
   else initSession();
 };
 
@@ -575,12 +690,7 @@ function renderAgentesConfig() {
     return `
       <div class="list-item" style="border-left:4px solid ${prim};padding-left:9px">
         <div>
-          <div class="item-title">
-            <span class="swatch" style="background:${prim}"></span>
-            <span class="swatch" style="background:${glow}"></span>
-            ${esc(a.nome)}
-            <span class="badge b-free">Gatilho: "${esc(a.palavra_ativacao || a.slug)}"</span>
-          </div>
+          <div class="item-title"><span class="swatch" style="background:${prim}"></span><span class="swatch" style="background:${glow}"></span>${esc(a.nome)} <span class="badge b-free">Gatilho: "${esc(a.palavra_ativacao || a.slug)}"</span></div>
           <div class="item-sub">${esc(a.acronimo)}<br>Anim: ${esc(vc.animacao || 'pulse_ring')} · Voz: ${esc(vz.tom || 'padrão')} (${vz.velocidade || 1}x)</div>
         </div>
         <button type="button" class="btn-info" onclick="openEditAgent('${esc(a.slug)}')">Configurar</button>
@@ -616,8 +726,7 @@ function renderAuditoriaList() {
   const fModo = document.getElementById('audFilterModo')?.value || '';
   const fAg = document.getElementById('audFilterAgente')?.value || '';
   const filtered = auditoriaCache.filter((r) => (!fModo || r.modo === fModo) && (!fAg || r.agente_principal === fAg));
-
-  if (!filtered.length) { box.innerHTML = '<p class="item-sub">Nenhuma deliberação encontrada para este filtro.</p>'; return; }
+  if (!filtered.length) { box.innerHTML = '<p class="item-sub">Nenhuma deliberação encontrada.</p>'; return; }
 
   const decBadge = { PENDENTE: 'b-warn', APROVADA: 'b-ok', REJEITADA: 'b-danger', MODIFICADA: 'b-free', INFORMATIVO: 'b-free' };
   box.innerHTML = filtered.slice(0, 30).map((r) => `
@@ -626,19 +735,14 @@ function renderAuditoriaList() {
         <span>
           <span class="badge ${r.modo === 'CONSELHO' ? 'b-warn' : 'b-free'}">${esc(r.agente_principal.toUpperCase())}</span>
           <span class="badge ${decBadge[r.decisao_humana] || 'b-free'}">${esc(r.decisao_humana || 'INFORMATIVO')}</span>
-          ${r.poseidon_acionado ? '<span class="badge b-danger">🔱 Poseidon</span>' : ''}
+          ${r.pasta ? `<span class="badge b-free">📁 ${esc(r.pasta)}</span>` : ''}
         </span>
         <span class="item-sub" style="margin:0">${brDateTime(r.criado_em)} · ${esc(r.modelo_utilizado || '')}</span>
       </div>
       <div class="item-sub" style="color:var(--text);margin-top:4px"><strong>Você:</strong> ${esc((r.mensagem_usuario || '').slice(0, 180))}${(r.mensagem_usuario || '').length > 180 ? '...' : ''}</div>
       <div class="item-sub"><strong>Síntese:</strong> ${esc((r.resposta_sintese || '').slice(0, 260))}${(r.resposta_sintese || '').length > 260 ? '...' : ''}</div>
       ${r.nota_humana ? `<div class="item-sub"><em>Sua nota:</em> ${esc(r.nota_humana)}</div>` : ''}
-      ${r.modo === 'CONSELHO' && r.decisao_humana === 'PENDENTE' ? `
-        <div class="vote-bar">
-          <button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${r.id}','APROVADA')">✓ Aprovar</button>
-          <button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${r.id}','MODIFICADA')">✎ Modificar</button>
-          <button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${r.id}','REJEITADA')">✕ Rejeitar</button>
-        </div>` : ''}
+      ${r.modo === 'CONSELHO' && r.decisao_humana === 'PENDENTE' ? `<div class="vote-bar"><button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${r.id}','APROVADA')">✓ Aprovar</button><button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${r.id}','MODIFICADA')">✎ Modificar</button><button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${r.id}','REJEITADA')">✕ Rejeitar</button></div>` : ''}
     </div>`).join('');
 }
 
@@ -688,11 +792,7 @@ function previewLiveTheme() {
     ...userPrefs,
     tema: document.getElementById('uiTema').value,
     accent: !isCustom && document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : '',
-    custom: {
-      bg: document.getElementById('uiBg').value,
-      surface: document.getElementById('uiSurface').value,
-      accent: document.getElementById('uiCustomAccent').value
-    },
+    custom: { bg: document.getElementById('uiBg').value, surface: document.getElementById('uiSurface').value, accent: document.getElementById('uiCustomAccent').value },
     hideHints: document.getElementById('uiHideHints')?.checked === true
   });
 }
@@ -705,16 +805,8 @@ function renderSavedPresets() {
   box.innerHTML = '<div class="item-sub" style="margin-bottom:5px">Suas paletas salvas:</div>' +
     list.map((p, idx) => `
       <div class="list-item">
-        <div class="item-title">
-          <span class="swatch" style="background:${esc(p.bg)}"></span>
-          <span class="swatch" style="background:${esc(p.surface)}"></span>
-          <span class="swatch" style="background:${esc(p.accent)}"></span>
-          ${esc(p.nome)}
-        </div>
-        <div class="actions-row">
-          <button type="button" class="btn-ok" onclick="aplicarPreset(${idx})">Usar</button>
-          <button type="button" class="btn-danger" onclick="excluirPreset(${idx})">Excluir</button>
-        </div>
+        <div class="item-title"><span class="swatch" style="background:${esc(p.bg)}"></span><span class="swatch" style="background:${esc(p.surface)}"></span><span class="swatch" style="background:${esc(p.accent)}"></span>${esc(p.nome)}</div>
+        <div class="actions-row"><button type="button" class="btn-ok" onclick="aplicarPreset(${idx})">Usar</button><button type="button" class="btn-danger" onclick="excluirPreset(${idx})">Excluir</button></div>
       </div>`).join('');
 }
 
@@ -745,25 +837,14 @@ function renderPermissoes(users) {
   const box = document.getElementById('permissoesList');
   if (!box) return;
   if (!users.length) { box.innerHTML = '<p class="item-sub">Nenhum usuário encontrado.</p>'; return; }
-  const mods = [
-    ['jarvis', 'J.A.R.V.I.S.'],
-    ['investimentos', 'Investimentos'],
-    ['ratchet', 'R.A.T.C.H.E.T.'],
-    ['athena', 'A.T.H.E.N.A.'],
-    ['alfred', 'A.L.F.R.E.D.'],
-    ['poseidon', 'P.O.S.E.I.D.O.N.']
-  ];
+  const mods = [['jarvis', 'J.A.R.V.I.S.'], ['investimentos', 'Investimentos'], ['ratchet', 'R.A.T.C.H.E.T.'], ['athena', 'A.T.H.E.N.A.'], ['alfred', 'A.L.F.R.E.D.'], ['poseidon', 'P.O.S.E.I.D.O.N.']];
   box.innerHTML = users.map((u) => {
     const p = u.permissoes_modulos || { jarvis: true, investimentos: true, ratchet: true, athena: true, alfred: true, poseidon: true };
     return `
       <div class="list-item" style="flex-direction:column;align-items:stretch">
         <div class="item-title">${esc(u.nome)} <span class="badge b-free">${esc(u.email || '')}</span></div>
         <div class="actions-row" style="justify-content:flex-start;margin-top:5px">
-          ${mods.map(([k, lbl]) => `
-            <label class="chip" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:5px">
-              <input type="checkbox" style="width:auto;margin:0" ${p[k] !== false ? 'checked' : ''} onchange="togglePerm('${u.id}','${k}',this.checked)" />
-              ${lbl}
-            </label>`).join('')}
+          ${mods.map(([k, lbl]) => `<label class="chip" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:5px"><input type="checkbox" style="width:auto;margin:0" ${p[k] !== false ? 'checked' : ''} onchange="togglePerm('${u.id}','${k}',this.checked)" />${lbl}</label>`).join('')}
         </div>
       </div>`;
   }).join('');
@@ -775,12 +856,8 @@ window.togglePerm = async (userId, modKey, checked) => {
   const next = { ...(u.permissoes_modulos || { jarvis: true, investimentos: true, ratchet: true, athena: true, alfred: true, poseidon: true }), [modKey]: checked };
   u.permissoes_modulos = next;
   const { error } = await db.from('usuarios').update({ permissoes_modulos: next }).eq('id', userId);
-  if (error) return showMsg('permMsg', `Erro ao salvar permissão: ${error.message}`, false);
-
-  if (currentProfile && currentProfile.id === userId) {
-    currentProfile.permissoes_modulos = next;
-    applyPermissionsUI();
-  }
+  if (error) return showMsg('permMsg', `Erro: ${error.message}`, false);
+  if (currentProfile && currentProfile.id === userId) { currentProfile.permissoes_modulos = next; applyPermissionsUI(); }
   showMsg('permMsg', `Permissão de ${u.nome} atualizada!`);
 };
 
@@ -795,12 +872,39 @@ document.addEventListener('DOMContentLoaded', () => {
     if (willOpen) renderStageSessions();
   });
 
-  document.getElementById('btnNewSession')?.addEventListener('click', () => {
+  document.getElementById('btnNewSession')?.addEventListener('click', async () => {
     clearEditState();
     rotateSessionTag(activeAgent);
-    loadChatSessionHistory();
+    await loadChatSessionHistory();
     renderStageSessions();
     closeStageMenu();
+  });
+
+  document.getElementById('chatFolderSelect')?.addEventListener('change', (e) => {
+    activeFolder = e.target.value || 'Geral';
+    localStorage.setItem('jarvis_active_folder', activeFolder);
+  });
+
+  document.getElementById('btnNewFolder')?.addEventListener('click', () => {
+    const nome = prompt('Nome da nova pasta (cria subpasta igual no Google Drive):', '');
+    if (!nome || !nome.trim()) return;
+    const clean = nome.trim().slice(0, 80);
+    const list = getAgentFolders(activeAgent);
+    if (!list.includes(clean)) list.push(clean);
+    localStorage.setItem(getFolderKey(activeAgent), JSON.stringify(list));
+    activeFolder = clean;
+    localStorage.setItem('jarvis_active_folder', activeFolder);
+    renderFolderSelector();
+  });
+
+  document.getElementById('btnAttachAkashic')?.addEventListener('click', () => {
+    document.getElementById('akashicFileInput')?.click();
+  });
+
+  document.getElementById('akashicFileInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) await handleAkashicAttach(file);
   });
 
   document.getElementById('chatForm')?.addEventListener('submit', async (e) => {
@@ -809,6 +913,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const msg = input.value.trim();
     if (!msg) return;
     input.value = '';
+    window.VoiceHub?.requestNotifyPerm();
 
     if (pendingEditAuditId) {
       const delId = pendingEditAuditId;
@@ -817,9 +922,9 @@ document.addEventListener('DOMContentLoaded', () => {
       auditoriaCache = auditoriaCache.filter((r) => r.id !== delId);
       renderAuditoriaList();
       renderStageSessions();
-      loadChatSessionHistory();
+      await loadChatSessionHistory();
     }
-    await sendChatMessage(msg);
+    await sendChatMessage(msg, { originChannel: 'text' });
   });
 
   document.getElementById('radarForm')?.addEventListener('submit', async (e) => {
@@ -876,7 +981,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const { error } = id
       ? await db.from('codigo_conduta').update(payload).eq('id', id)
       : await db.from('codigo_conduta').insert(payload);
-
     if (error) showMsg('clMsg', `Erro: ${error.message}`, false);
     else { closeModal('clauseModal'); initSession(); }
   });
