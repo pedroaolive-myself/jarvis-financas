@@ -486,6 +486,8 @@ async function loadAll(authUser) {
     };
     if (typeof syncThemeFormUI === 'function') syncThemeFormUI();
     applyTheme(userPrefs);
+    window.VoiceHub?.syncAttentionFromProfile?.(currentProfile.estado_atencao);
+window.VoiceHub?.refreshPushStatusUI?.();
   }
 
   carteirasCache = saldosRes.data || [];
