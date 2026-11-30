@@ -504,18 +504,11 @@ async function loadAll(authUser) {
   const media3 = typeof calcMediaUltimos3Aportes === 'function' ? calcMediaUltimos3Aportes() : 0;
   document.getElementById('simAporte').value = media3.toFixed(2);
 
-  populateUserSelects(usuariosCache);
-  populateWalletSelects(carteirasCache);
-  applyPermissionsUI();
-  renderDiretrizes(dirRes.data || []);
-  renderPrioridades(prioCache);
-  renderPermissoes(usuariosCache);
-  renderAgentHub();
-  renderCodigoConduta();
-  renderAgentesConfig();
-  renderAuditoriaList();
-  loadChatSessionHistory();
-  rerenderAllVisuals();
+ try { populateUserSelects(usuariosCache); populateWalletSelects(carteirasCache); } catch (e) { console.error(e); }
+  try { applyPermissionsUI(); } catch (e) { console.error(e); }
+  try { rerenderAllVisuals(); } catch (e) { console.error(e); }
+  try { renderDiretrizes(dirRes.data || []); renderPrioridades(prioCache); renderPermissoes(usuariosCache); } catch (e) { console.error(e); }
+  try { renderAgentHub(); renderCodigoConduta(); renderAgentesConfig(); renderAuditoriaList(); loadChatSessionHistory(); } catch (e) { console.error(e); }
 }
 
 function rerenderAllVisuals() {
