@@ -376,6 +376,7 @@ window.VoiceHub = (() => {
     refreshPushStatusUI();
     document.getElementById('btnMicVoice')?.addEventListener('click', toggleMic);
     document.getElementById('btnAttentionMode')?.addEventListener('click', cycleAttentionMode);
+    document.getElementById('btnTestLocal')?.addEventListener('click', testLocalNotification);
     document.getElementById('btnEnablePush')?.addEventListener('click', enablePushAlerts);
     document.getElementById('btnTestPush')?.addEventListener('click', testPushAlert);
     document.getElementById('handoffToast')?.addEventListener('click', (e) => {
