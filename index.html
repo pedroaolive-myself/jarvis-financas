@@ -7,7 +7,7 @@
   <title>J.A.R.V.I.S. & Conselho OS</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/jpeg" href="./icon-512.jpg" />
-  <link rel="stylesheet" href="./css/style.css?v=10" />
+  <link rel="stylesheet" href="./css/style.css?v=11" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
@@ -31,6 +31,7 @@
 
   <!-- APP PRINCIPAL -->
   <div id="appShell" class="hidden">
+    <div id="handoffToast" class="handoff-toast hidden"></div>
     <header>
       <div class="left-head">
         <button class="btn-ghost" id="btnOpenMenu" title="Menu">☰</button>
@@ -531,7 +532,14 @@
             <div class="stage-menu-label" style="margin-bottom:5px">Histórico de Conversas</div>
             <div id="stageSessionsList" class="stage-sessions-list"></div>
           </div>
-
+<div class="chat-toolbar">
+  <select id="chatFolderSelect" title="Pasta da conversa e do Drive"></select>
+  <button type="button" class="tool-btn" id="btnNewFolder" title="Nova pasta">+ Pasta</button>
+  <input id="akashicFileInput" type="file" class="hidden" />
+  <button type="button" class="tool-btn" id="btnAttachAkashic" title="Anexar à Biblioteca Akáshica (Drive)">📎</button>
+  <button type="button" class="tool-btn" id="btnMicVoice" title="Falar por voz (detecta a IA)">🎙️ Voz</button>
+  <button type="button" class="tool-btn" id="btnAttentionMode" title="Protocolo de atenção">🟢 Livre</button>
+</div>
           <div id="chatHistory" class="chat-box"></div>
 
           <form id="chatForm">
@@ -931,6 +939,7 @@
 
   <script src="./js/core.js?v=10"></script>
   <script src="./js/finance.js?v=10"></script>
+  <script src="./js/voice.js?v=11"></script>
   <script src="./js/council.js?v=10"></script>
 </body>
 </html>
