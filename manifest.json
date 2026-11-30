@@ -1,26 +1,33 @@
 {
-  "id": "/jarvis-financas/",
-  "name": "J.A.R.V.I.S. Financeiro",
+  "name": "J.A.R.V.I.S. & Conselho OS",
   "short_name": "J.A.R.V.I.S.",
-  "description": "Sistema Operacional Financeiro do Casal",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f172a",
-  "theme_color": "#1e3a5f",
-  "orientation": "portrait",
+  "theme_color": "#1e293b",
   "icons": [
     {
       "src": "./icon-512.jpg",
       "sizes": "512x512",
-      "type": "image/jpg",
+      "type": "image/jpeg",
       "purpose": "any"
-    },
-    {
-      "src": "./icon-512.jpg",
-      "sizes": "512x512",
-      "type": "image/jpg",
-      "purpose": "maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "comprovante",
+          "accept": ["image/*", "application/pdf"]
+        }
+      ]
+    }
+  }
 }
