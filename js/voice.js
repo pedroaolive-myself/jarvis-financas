@@ -56,6 +56,25 @@ window.VoiceHub = (() => {
     return out;
   }
 
+  async function getActiveSwVersion(reg) {
+    const worker = reg?.active;
+    if (!worker) return 'nenhum';
+    return new Promise((resolve) => {
+      const ch = new MessageChannel();
+      const timer = setTimeout(() => resolve('antigo (sem push)'), 1200);
+      ch.port1.onmessage = (ev) => {
+        clearTimeout(timer);
+        resolve(ev.data?.version || 'desconhecido');
+      };
+      try {
+        worker.postMessage({ type: 'GET_SW_VERSION' }, [ch.port2]);
+      } catch {
+        clearTimeout(timer);
+        resolve('antigo (sem push)');
+      }
+    });
+  }
+
   async function refreshPushStatusUI() {
     const statusEl = document.getElementById('pushStatusBadge');
     if (!statusEl) return;
@@ -66,25 +85,50 @@ window.VoiceHub = (() => {
     }
     try {
       const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      statusEl.textContent = sub ? 'Alertas Ativos neste aparelho' : 'Inativo neste aparelho';
-      statusEl.className = `badge ${sub ? 'b-ok' : 'b-warn'}`;
-    } catch {}
+      const [sub, swVer] = await Promise.all([
+        reg.pushManager.getSubscription(),
+        getActiveSwVersion(reg)
+      ]);
+      const swOk = swVer === 'jarvis-v14';
+      if (sub && swOk) {
+        statusEl.textContent = `Ativo · ${swVer}`;
+        statusEl.className = 'badge b-ok';
+      } else if (!swOk) {
+        statusEl.textContent = `SW ${swVer} (reabra o app)`;
+        statusEl.className = 'badge b-danger';
+      } else {
+        statusEl.textContent = `Inativo · ${swVer}`;
+        statusEl.className = 'badge b-warn';
+      }
+    } catch (err) {
+      statusEl.textContent = 'Erro ao checar SW';
+      statusEl.className = 'badge b-danger';
+      showMsg('pushMsg', `Diagnóstico SW: ${err.message}`, false);
+    }
   }
 
   async function enablePushAlerts() {
     if (!currentProfile?.id) return showMsg('pushMsg', 'Faça login com perfil vinculado primeiro.', false);
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      return showMsg('pushMsg', 'Este navegador não suporta Web Push (no celular, instale o PWA pelo Chrome/Edge).', false);
+      return showMsg('pushMsg', 'Este navegador não suporta Web Push.', false);
     }
 
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') {
-      return showMsg('pushMsg', 'Permissão de notificação negada nas configurações do aparelho.', false);
+      return showMsg('pushMsg', `Permissão de notificação está "${perm}" no aparelho.`, false);
     }
 
-    showMsg('pushMsg', 'Registrando chave criptográfica deste aparelho...', true);
+    showMsg('pushMsg', 'Atualizando motor local (SW) e registrando chave...', true);
     try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.update().catch(() => {});
+      const swVer = await getActiveSwVersion(reg);
+      if (swVer !== 'jarvis-v14') {
+        showMsg('pushMsg', `O celular ainda está segurando o motor "${swVer}". Feche o app completamente e abra novamente antes de ativar.`, false);
+        refreshPushStatusUI();
+        return;
+      }
+
       const { data: keyData, error: keyErr } = await db.functions.invoke('council_pulse', {
         body: { acao: 'get_public_key' }
       });
@@ -92,7 +136,6 @@ window.VoiceHub = (() => {
         throw new Error(keyErr?.message || keyData?.error || 'Falha ao obter VAPID_PUBLIC_KEY.');
       }
 
-      const reg = await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
       if (!sub) {
         sub = await reg.pushManager.subscribe({
@@ -115,24 +158,49 @@ window.VoiceHub = (() => {
 
       if (dbErr) throw new Error(dbErr.message);
 
-      showMsg('pushMsg', `Alertas proativos ativados (${label})! Agora toque em "Enviar Push de Teste" para validar os botões.`, true);
+      showMsg('pushMsg', `Ativado em ${label} (${swVer})! Agora teste "Aviso Local" e depois "Push de Teste".`, true);
       refreshPushStatusUI();
     } catch (err) {
-      showMsg('pushMsg', `Erro ao ativar alertas: ${err.message}`, false);
+      showMsg('pushMsg', `Erro ao ativar: ${err.message}`, false);
+    }
+  }
+
+  async function testLocalNotification() {
+    if (Notification.permission !== 'granted') {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') return showMsg('pushMsg', 'Permissão de notificação negada no Android.', false);
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification('💧 R.A.T.C.H.E.T. · Teste Local', {
+        body: 'Se você vê este aviso, as notificações do Android estão liberadas!',
+        icon: './icon-512.jpg',
+        badge: './icon-512.jpg',
+        tag: 'ratchet-local-test',
+        renotify: true,
+        vibrate: [150, 70, 150],
+        actions: [
+          { action: 'confirmar', title: '✅ Já bebi' },
+          { action: 'adiar', title: '⏰ +20 min' }
+        ]
+      });
+      showMsg('pushMsg', 'Aviso local disparado! Puxe a barra do Android. Se NÃO aparecer, libere notificações do site nas Configurações do Android → Apps → Chrome.', true);
+    } catch (err) {
+      showMsg('pushMsg', `Falha no aviso local: ${err.message}`, false);
     }
   }
 
   async function testPushAlert() {
-    showMsg('pushMsg', 'Disparando pulso de teste do R.A.T.C.H.E.T....', true);
+    showMsg('pushMsg', 'Disparando pulso real via servidor (FCM)...', true);
     try {
       const { data, error } = await db.functions.invoke('council_pulse', {
         body: { acao: 'teste_push' }
       });
       if (error || data?.error) throw new Error(error?.message || data?.error);
       if (data?.sem_assinatura || !data?.enviados) {
-        showMsg('pushMsg', 'Nenhum aparelho ativo encontrado. Clique em "Ativar Alertas" primeiro.', false);
+        showMsg('pushMsg', 'Nenhum aparelho ativo encontrado. Clique em "Ativar neste Aparelho" primeiro.', false);
       } else {
-        showMsg('pushMsg', `Push enviado para ${data.enviados} aparelho(s)! Teste tocar em "✅ Já bebi" na notificação.`, true);
+        showMsg('pushMsg', `Push enviado via FCM para ${data.enviados} aparelho(s)!`, true);
       }
     } catch (err) {
       showMsg('pushMsg', `Erro no teste: ${err.message}`, false);
