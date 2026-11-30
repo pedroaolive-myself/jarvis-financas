@@ -6,223 +6,10 @@
   <meta name="theme-color" content="#1e293b" />
   <title>J.A.R.V.I.S. & Conselho OS</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./icon-512.png" />
+  <link rel="icon" type="image/jpeg" href="./icon-512.jpg" />
+  <link rel="stylesheet" href="./css/style.css?v=10" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-  <style>
-    :root {
-      --bg: #0f172a; --surface: #1e293b; --surface-2: #273449;
-      --accent: #27476e; --accent-light: #3b82f6; --text: #f1f5f9;
-      --muted: #94a3b8; --border: #334155;
-      --ok: #10b981; --warn: #f59e0b; --danger: #ef4444; --free: #38bdf8;
-      --agent-primary: #0ea5e9; --agent-glow: #38bdf8;
-    }
-    [data-theme="botanico-claro"] {
-      --bg: #f4f6f2; --surface: #ffffff; --surface-2: #e7ece3;
-      --accent: #3d5a45; --accent-light: #4a7054; --text: #1c261f;
-      --muted: #5a6b5e; --border: #d5ddd0;
-      --ok: #059669; --warn: #d97706; --danger: #dc2626; --free: #0284c7;
-    }
-    [data-theme="areia-claro"] {
-      --bg: #faf6f0; --surface: #ffffff; --surface-2: #efe7dc;
-      --accent: #8c5a3c; --accent-light: #b06d46; --text: #2b211b;
-      --muted: #76665b; --border: #e3d8ca;
-      --ok: #059669; --warn: #d97706; --danger: #dc2626; --free: #0284c7;
-    }
-    [data-theme="noite-ametista"] {
-      --bg: #13111c; --surface: #1d192b; --surface-2: #2a243d;
-      --accent: #5b3cc4; --accent-light: #8b5cf6; --text: #f3f0ff;
-      --muted: #a59ec2; --border: #352e4d;
-      --ok: #10b981; --warn: #f59e0b; --danger: #f43f5e; --free: #38bdf8;
-    }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 78px; transition: background 0.2s, color 0.2s; }
-    .hidden { display: none !important; }
-
-    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .login-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
-    .login-card h1 { margin: 0 0 6px; font-size: 1.4rem; letter-spacing: 0.5px; }
-    .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 0.88rem; }
-
-    header { position: sticky; top: 0; z-index: 15; background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    header .left-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    header .brand { font-weight: 700; font-size: 0.96rem; letter-spacing: 0.4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    header .user-pill { font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-    main { max-width: 820px; margin: 0 auto; padding: 14px; }
-
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
-    @media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-    .card h2 { margin: 0 0 12px; font-size: 0.95rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .kpi span { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
-    .kpi strong { font-size: 1.08rem; }
-    .kpi small { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
-    .b-ok { background: rgba(16,185,129,0.16); color: var(--ok); }
-    .b-warn { background: rgba(245,158,11,0.16); color: var(--warn); }
-    .b-danger { background: rgba(239,68,68,0.16); color: var(--danger); }
-    .b-free { background: rgba(56,189,248,0.16); color: var(--free); }
-
-    .meta-row { margin-bottom: 12px; }
-    .meta-top { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; gap: 8px; }
-    .meta-sub { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-top: 3px; gap: 8px; }
-    .bar-bg { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
-
-    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
-    .list-item:last-child { border-bottom: none; }
-    .item-title { font-size: 0.87rem; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-    .item-sub { font-size: 0.75rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
-    .actions-col { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
-    .actions-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
-
-    /* BANK CARDS (OPEN FINANCE STYLE + ACCORDION) */
-    .wallet-card { border: 1px solid var(--border); border-left-width: 5px; border-radius: 12px; margin-bottom: 10px; overflow: hidden; transition: border-color 0.2s; }
-    .wallet-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 12px; cursor: pointer; gap: 8px; user-select: none; }
-    .wallet-head-left { min-width: 0; }
-    .wallet-head-right { text-align: right; flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
-    .wallet-chevron { font-size: 0.75rem; color: var(--muted); transition: transform 0.2s; }
-    .wallet-card.expanded .wallet-chevron { transform: rotate(180deg); }
-    .wallet-body { display: none; padding: 0 12px 12px; border-top: 1px solid var(--border); background: var(--surface); }
-    .wallet-card.expanded .wallet-body { display: block; }
-    .wallet-details { padding: 9px 0 6px; font-size: 0.77rem; color: var(--muted); line-height: 1.5; }
-    .bank-swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-    .bank-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); padding: 0; cursor: pointer; }
-
-    /* PROJECTION TABLE */
-    .proj-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 10px; }
-    .proj-table th, .proj-table td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
-    .proj-table th { color: var(--muted); font-weight: 600; font-size: 0.72rem; }
-    .proj-table td.num, .proj-table th.num { text-align: right; }
-
-    /* HUB DO CONSELHO & ATMOSFERA DINÂMICA */
-    .agent-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
-    .agent-pill { text-align: left; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-left-width: 4px; border-radius: 11px; padding: 9px 10px; transition: border-color 0.2s, box-shadow 0.2s, transform 0.12s; }
-    .agent-pill:active { transform: scale(0.98); }
-    .agent-pill.active { border-color: var(--pill-color, var(--accent-light)); box-shadow: 0 0 0 1px var(--pill-color, var(--accent-light)), 0 4px 16px -6px var(--pill-glow, transparent); }
-    .agent-pill strong { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; font-size: 0.82rem; }
-    .agent-pill > span { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 4px; line-height: 1.3; }
-    .agent-pill-full { grid-column: 1 / -1; background: linear-gradient(90deg, rgba(212,175,55,0.12), rgba(14,165,233,0.12), rgba(16,185,129,0.10), rgba(239,68,68,0.10)); }
-
-    .ia-stage { position: relative; overflow: hidden; border-color: var(--agent-primary); box-shadow: 0 0 22px -12px var(--agent-glow); transition: border-color 0.3s, box-shadow 0.3s; }
-    .ia-laser-bar { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, transparent, var(--agent-primary), var(--agent-glow), var(--agent-primary), transparent); background-size: 220% 100%; animation: iaBeam 3.2s linear infinite; }
-    .ia-stage.anim-storm_wave .ia-laser-bar { animation-duration: 1.7s; }
-    .ia-stage.anim-aurora_gold .ia-laser-bar { animation-duration: 4.4s; }
-    .ia-stage.anim-council_prism .ia-laser-bar { background: linear-gradient(90deg, #d4af37, #0ea5e9, #10b981, #ef4444, #d4af37); background-size: 260% 100%; animation-duration: 3.6s; }
-    @keyframes iaBeam { 0% { background-position: 200% 0; } 100% { background-position: -20% 0; } }
-
-    .agent-identity { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .agent-avatar { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--agent-primary); box-shadow: 0 0 12px -3px var(--agent-glow); object-fit: cover; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.86rem; background: var(--surface-2); color: var(--text); flex-shrink: 0; overflow: hidden; }
-    .agent-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-    /* DELIBERAÇÃO ESTRUTURADA DO CONSELHO */
-    .council-card { display: flex; flex-direction: column; gap: 8px; }
-    .council-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-    .opinion-box { background: var(--bg); border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px; padding: 9px 10px; font-size: 0.82rem; line-height: 1.45; }
-    .opinion-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-    .synthesis-box { background: linear-gradient(135deg, rgba(212,175,55,0.12), rgba(56,189,248,0.08)); border: 1px solid rgba(212,175,55,0.45); border-radius: 10px; padding: 10px 11px; font-size: 0.84rem; line-height: 1.48; }
-    .vote-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .vote-bar button { flex: 1; min-width: 92px; padding: 7px 9px; font-size: 0.76rem; }
-
-    /* MENU DRAWER */
-    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.62); z-index: 40; display: flex; }
-    .drawer-panel { width: 84%; max-width: 310px; height: 100%; background: var(--surface); border-right: 1px solid var(--border); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-    .drawer-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
-    .drawer-group { font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin: 12px 4px 4px; font-weight: 700; }
-    .drawer-btn { width: 100%; text-align: left; background: transparent; color: var(--text); padding: 9px 10px; border-radius: 9px; font-size: 0.86rem; font-weight: 500; display: flex; align-items: center; gap: 9px; }
-    .drawer-btn:hover, .drawer-btn.active { background: var(--surface-2); }
-
-    /* MODALS */
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; }
-    .modal-card { width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .modal-head h3 { margin: 0; font-size: 1rem; }
-
-    label { display: block; font-size: 0.76rem; color: var(--muted); margin: 9px 0 4px; }
-    input, select, textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.88rem; }
-    input[type="color"] { height: 40px; padding: 4px; cursor: pointer; }
-    input[type="file"] { padding: 8px; font-size: 0.82rem; }
-    textarea { resize: vertical; min-height: 66px; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.83rem; }
-    .check-row input { width: auto; }
-    button { cursor: pointer; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 600; font-size: 0.85rem; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-primary { background: var(--accent-light); color: #fff; width: 100%; margin-top: 12px; }
-    .btn-agent { background: var(--agent-primary); color: #fff; width: 100%; margin-top: 12px; border: 1px solid var(--agent-glow); }
-
-/* CABEÇALHO COMPACTO & MENU RETRÁTIL DA IA */
-.stage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin: 4px 0 10px; user-select: none; }
-.stage-head .agent-identity { flex: 1; min-width: 0; align-items: flex-start; }
-.agent-meta { flex: 1; min-width: 0; }
-.stage-title { font-size: 0.96rem; font-weight: 700; line-height: 1.25; }
-.stage-menu-btn { flex-shrink: 0; width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; border: 1px solid var(--border); }
-.stage-menu-btn.open { border-color: var(--agent-primary); color: var(--text); }
-.stage-menu-panel { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 11px; margin-bottom: 10px; }
-.stage-menu-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-.stage-menu-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 700; }
-.stage-sessions-list { display: flex; flex-direction: column; gap: 5px; max-height: 180px; overflow-y: auto; }
-.session-item { width: 100%; text-align: left; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 500; font-size: 0.78rem; }
-.session-item.active { border-color: var(--agent-primary); background: var(--surface-2); }
-.session-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-.session-meta { font-size: 0.68rem; color: var(--muted); flex-shrink: 0; }
-.chat-box { max-height: 56vh; }
-
-/* AÇÕES RÁPIDAS ABAIXO DAS MENSAGENS */
-.msg-wrap { display: flex; flex-direction: column; gap: 4px; width: 100%; }
-.msg-wrap.user { align-items: flex-end; }
-.msg-wrap.ai { align-items: flex-start; }
-.msg-actions { display: flex; gap: 5px; flex-wrap: wrap; user-select: none; padding: 0 2px; }
-.msg-act-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 7px; padding: 3px 7px; font-size: 0.7rem; font-weight: 500; line-height: 1.25; }
-.msg-act-btn:active { background: var(--surface-2); color: var(--text); }
-.edit-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.38); color: var(--warn); border-radius: 9px; padding: 6px 10px; font-size: 0.75rem; margin-bottom: 6px; }
-
-/* RENDERIZAÇÃO MARKDOWN NAS RESPOSTAS */
-.md-p { margin: 0 0 8px; }
-.md-p:last-child { margin-bottom: 0; }
-.md-h { font-weight: 700; color: var(--text); margin: 12px 0 6px; line-height: 1.3; }
-.md-h:first-child { margin-top: 0; }
-.md-h1 { font-size: 1.04rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
-.md-h2 { font-size: 0.98rem; }
-.md-h3 { font-size: 0.92rem; color: var(--agent-glow); }
-.md-h4 { font-size: 0.87rem; }
-.md-hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
-.md-list { margin: 4px 0 9px; padding-left: 18px; }
-.md-list li { margin-bottom: 4px; }
-.md-list li:last-child { margin-bottom: 0; }
-.md-quote { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--agent-primary); background: rgba(255,255,255,0.03); border-radius: 0 8px 8px 0; color: var(--muted); font-style: italic; }
-.md-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--border); padding: 1px 5px; border-radius: 5px; color: var(--free); }
-.md-pre { margin: 8px 0; padding: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.77rem; line-height: 1.45; }
-.md-table-wrap { overflow-x: auto; margin: 8px 0; }
-.md-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
-.md-table th, .md-table td { border: 1px solid var(--border); padding: 5px 7px; text-align: left; }
-.md-table th { background: var(--bg); font-weight: 700; }
-    .btn-ghost { background: var(--surface-2); color: var(--text); padding: 6px 9px; font-size: 0.75rem; }
-    .btn-ok { background: rgba(16,185,129,0.18); color: var(--ok); padding: 5px 9px; font-size: 0.73rem; }
-    .btn-warn { background: rgba(245,158,11,0.18); color: var(--warn); padding: 5px 9px; font-size: 0.73rem; }
-    .btn-danger { background: rgba(239,68,68,0.18); color: var(--danger); padding: 5px 9px; font-size: 0.73rem; }
-    .btn-info { background: rgba(56,189,248,0.18); color: var(--free); padding: 5px 9px; font-size: 0.73rem; }
-    .msg { font-size: 0.8rem; margin-top: 10px; padding: 8px 10px; border-radius: 8px; line-height: 1.4; }
-    .msg-ok { background: rgba(16,185,129,0.15); color: var(--ok); }
-    .msg-err { background: rgba(239,68,68,0.15); color: var(--danger); }
-
-    /* CHAT & IA */
-    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-    .chip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 0.73rem; font-weight: 500; }
-    .chat-box { max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; padding: 2px; }
-    .bubble { padding: 11px 13px; border-radius: 12px; font-size: 0.85rem; line-height: 1.48; word-wrap: break-word; }
-    .bubble.user { background: var(--agent-primary); color: #fff; align-self: flex-end; max-width: 88%; border-bottom-right-radius: 4px; }
-    .bubble.ai { background: var(--surface-2); color: var(--text); align-self: flex-start; width: 100%; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
-    .sources-wrap { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px; }
-    .source-link { font-size: 0.72rem; color: var(--free); text-decoration: none; background: var(--bg); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border); vertical-align: middle; margin-right: 3px; }
-
-    nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr); padding: 5px 4px; z-index: 20; }
-    nav button { background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 0.68rem; border-radius: 8px; }
-    nav button.active { color: var(--text); background: var(--surface-2); box-shadow: inset 0 2px 0 var(--accent-light); }
-    nav button span.ico { font-size: 1.12rem; }
-  </style>
 </head>
 <body>
 
@@ -260,7 +47,7 @@
       </div>
     </header>
 
-    <!-- MENU LATERAL AGRUPADO (DRAWER) -->
+    <!-- MENU LATERAL AGRUPADO -->
     <div id="menuDrawer" class="drawer-backdrop hidden">
       <div class="drawer-panel">
         <div class="drawer-head">
@@ -304,18 +91,18 @@
         </div>
 
         <div class="card">
-          <h2>Radar de Vencimentos <span style="font-size:0.72rem;color:var(--muted)">Fixos + Faturas (30d)</span></h2>
+          <h2>Radar de Vencimentos <span style="font-size:0.7rem;color:var(--muted)">Fixos + Faturas (30d)</span></h2>
           <div id="radarContainer"><p class="item-sub">Nenhum vencimento ou conta fixa cadastrada.</p></div>
         </div>
 
         <div class="card">
-          <h2>Metas e Ritmo do Mês <span style="font-size:0.72rem;color:var(--muted)">vs. mesmo dia mês ant.</span></h2>
+          <h2>Metas e Ritmo do Mês <span style="font-size:0.7rem;color:var(--muted)">vs. mesmo dia mês ant.</span></h2>
           <div id="metasContainer"><p class="item-sub">Nenhuma meta cadastrada ainda.</p></div>
         </div>
 
         <div class="card">
           <h2>Projeção de Despesas e Faturas (6 meses)</h2>
-          <canvas id="fluxoChart" height="175"></canvas>
+          <canvas id="fluxoChart" height="170"></canvas>
         </div>
 
         <div class="card">
@@ -366,10 +153,10 @@
               <label for="simAporte">Aporte Mensal Projetado (R$)</label>
               <input id="simAporte" type="number" step="10" min="0" value="0" />
             </div>
-            <button type="button" class="btn-ghost" id="btnResetAporte3" style="height:40px">Usar média dos 3 últimos</button>
+            <button type="button" class="btn-ghost" id="btnResetAporte3" style="height:36px">Usar média dos 3 últimos</button>
           </div>
-          <p class="item-sub" id="simObs" style="margin:8px 0 10px"></p>
-          <canvas id="investChart" height="190"></canvas>
+          <p class="item-sub hint" id="simObs" style="margin:7px 0 9px"></p>
+          <canvas id="investChart" height="185"></canvas>
           <div id="invProjTableWrap"></div>
         </div>
 
@@ -380,7 +167,7 @@
 
         <div class="card">
           <h2>Últimos Aportes Registrados (Base da Média)</h2>
-          <div id="invAportesList"><p class="item-sub">Ainda não há aportes lançados (use Lançar → Aporte Reserva/Investimento).</p></div>
+          <div id="invAportesList"><p class="item-sub">Ainda não há aportes lançados.</p></div>
         </div>
       </section>
 
@@ -388,7 +175,7 @@
       <section id="tab-lancar" class="tab hidden">
         <div class="card">
           <h2>Leitor de Comprovantes & Saldo (IA) <span class="badge b-free">Foto ou PDF</span></h2>
-          <p class="item-sub" style="margin:0 0 8px">Anexe um print de Pix, cupom, PDF ou tela de saldo. O J.A.R.V.I.S. identifica o banco e preenche o formulário abaixo.</p>
+          <p class="item-sub hint" style="margin:0 0 8px">Anexe um print de Pix, cupom, PDF ou tela de saldo. O J.A.R.V.I.S. identifica o banco e preenche o formulário abaixo.</p>
           <input id="compFile" type="file" accept="image/*,application/pdf" />
           <button class="btn-primary" id="btnLerComp" type="button">Ler Comprovante com IA</button>
           <div id="compMsg"></div>
@@ -461,7 +248,7 @@
         </div>
       </section>
 
-      <!-- 4. CARTEIRAS, CORES POR BANCO, RECOLHER/EXPANDIR E ARQUIVADAS -->
+      <!-- 4. CARTEIRAS, BANCOS E ARQUIVADAS -->
       <section id="tab-carteiras" class="tab hidden">
         <div class="card">
           <h2>
@@ -471,7 +258,7 @@
               <button type="button" class="btn-ghost" id="btnToggleArchived">Arquivadas (0)</button>
             </div>
           </h2>
-          <p class="item-sub" style="margin:0 0 10px">Toque em qualquer banco para expandir detalhes, editar dados/cor ou conciliar saldo.</p>
+          <p class="item-sub hint" style="margin:0 0 9px">Toque em qualquer banco para expandir detalhes, editar dados/cor ou conciliar saldo.</p>
           <div id="carteirasList"><p class="item-sub">Cadastre sua primeira conta abaixo.</p></div>
         </div>
 
@@ -601,7 +388,7 @@
         </div>
       </section>
 
-      <!-- 5. EXTRATO & DESPESAS (FILTRO + EDIÇÃO) -->
+      <!-- 5. EXTRATO & DESPESAS -->
       <section id="tab-extrato" class="tab hidden">
         <div class="card">
           <h2>Extrato & Lançamentos</h2>
@@ -719,60 +506,59 @@
             <button type="button" class="btn-ghost" onclick="switchTab('governanca')">⚖️ Código & Auditoria</button>
           </h2>
           <div class="agent-grid" id="agentSelector"></div>
-          <div id="agentStatusNote" class="item-sub"></div>
+          <div id="agentStatusNote" class="item-sub hint"></div>
         </div>
 
         <div id="iaStageCard" class="card ia-stage">
-  <div class="ia-laser-bar"></div>
-  <div class="stage-head">
-    <div class="agent-identity">
-      <div id="stageAvatar" class="agent-avatar">J</div>
-      <div class="agent-meta">
-        <div id="stageTitle" class="stage-title">J.A.R.V.I.S.</div>
-        <div id="stageSubtitle" class="item-sub" style="margin:0">Material, Caixa & BCB</div>
-      </div>
-    </div>
-    <button type="button" class="btn-ghost stage-menu-btn" id="btnStageMenu" title="Ações rápidas e histórico">⋮</button>
-  </div>
+          <div class="ia-laser-bar"></div>
+          <div class="stage-head">
+            <div class="agent-identity">
+              <div id="stageAvatar" class="agent-avatar">J</div>
+              <div class="agent-meta">
+                <div id="stageTitle" class="stage-title">J.A.R.V.I.S.</div>
+                <div id="stageSubtitle" class="item-sub" style="margin:0">Material, Caixa & BCB</div>
+              </div>
+            </div>
+            <button type="button" class="btn-ghost stage-menu-btn" id="btnStageMenu" title="Ações rápidas e histórico">⋮</button>
+          </div>
 
-  <div id="stageMenuPanel" class="stage-menu-panel hidden">
-    <div class="stage-menu-top">
-      <span class="stage-menu-label">Ações Rápidas</span>
-      <button type="button" class="btn-ok" id="btnNewSession">+ Nova Conversa</button>
-    </div>
-    <div id="stageChips" class="chips" style="margin-bottom:10px"></div>
-    <div class="stage-menu-label" style="margin-bottom:6px">Histórico de Conversas</div>
-    <div id="stageSessionsList" class="stage-sessions-list"></div>
-  </div>
+          <div id="stageMenuPanel" class="stage-menu-panel hidden">
+            <div class="stage-menu-top">
+              <span class="stage-menu-label">Ações Rápidas</span>
+              <button type="button" class="btn-ok" id="btnNewSession">+ Nova Conversa</button>
+            </div>
+            <div id="stageChips" class="chips" style="margin-bottom:9px"></div>
+            <div class="stage-menu-label" style="margin-bottom:5px">Histórico de Conversas</div>
+            <div id="stageSessionsList" class="stage-sessions-list"></div>
+          </div>
 
-  <div id="chatHistory" class="chat-box"></div>
+          <div id="chatHistory" class="chat-box"></div>
 
-  <form id="chatForm">
-    <div id="editMsgBanner" class="edit-banner hidden">
-      <span>✎ Editando mensagem (substituirá a resposta anterior ao enviar)</span>
-      <button type="button" class="btn-ghost" onclick="cancelEditChatMsg()">Cancelar</button>
-    </div>
-    <textarea id="chatInput" placeholder="Digite sua mensagem..."></textarea>
-    <label id="poseidonForceWrap" class="check-row hidden">
-      <input id="chatForcePoseidon" type="checkbox" />
-      Exigir entrada de P.O.S.E.I.D.O.N. (teste de estresse / Pre-Mortem obrigatório)
-    </label>
-    <label id="analiticoWrap" class="check-row hidden">
-      <input id="chatAnalitico" type="checkbox" />
-      🔬 Modo Analítico Profundo (OpenAlex / PubMed + Metacognição · grátis)
-    </label>
-    <label id="chatBuscaWrap" class="check-row">
-      <input id="chatBusca" type="checkbox" />
-      Busca Google na web (opcional · requer Tier 1; Selic/CDI/IPCA já vêm grátis do BCB)
-    </label>
-    <button class="btn-agent" id="btnChatSend" type="submit">Enviar para J.A.R.V.I.S.</button>
-  </form>
-</div>
+          <form id="chatForm">
+            <div id="editMsgBanner" class="edit-banner hidden">
+              <span>✎ Editando mensagem (substituirá a resposta anterior)</span>
+              <button type="button" class="btn-ghost" onclick="cancelEditChatMsg()">Cancelar</button>
+            </div>
+            <textarea id="chatInput" placeholder="Digite sua mensagem..."></textarea>
+            <label id="poseidonForceWrap" class="check-row hidden">
+              <input id="chatForcePoseidon" type="checkbox" />
+              Exigir entrada de P.O.S.E.I.D.O.N. (Pre-Mortem obrigatório)
+            </label>
+            <label id="analiticoWrap" class="check-row hidden">
+              <input id="chatAnalitico" type="checkbox" />
+              🔬 Modo Analítico Profundo (OpenAlex / PubMed + Metacognição · grátis)
+            </label>
+            <label id="chatBuscaWrap" class="check-row">
+              <input id="chatBusca" type="checkbox" />
+              Busca Google na web (opcional · requer Tier 1; BCB já é grátis)
+            </label>
+            <button class="btn-agent" id="btnChatSend" type="submit">Enviar para J.A.R.V.I.S.</button>
+          </form>
+        </div>
 
-        <!-- RADAR GLOBAL (VISÍVEL QUANDO J.A.R.V.I.S. ESTÁ ATIVO E PERMITIDO) -->
         <div id="radarGlobalCard" class="card">
           <h2>Radar Global de Oportunidades <span class="badge b-warn">Investimentos & Produtos</span></h2>
-          <div id="prioList" style="margin-bottom:10px"></div>
+          <div id="prioList" style="margin-bottom:9px"></div>
           <form id="radarForm">
             <div class="row-2">
               <div>
@@ -805,24 +591,24 @@
             <textarea id="rPremissas" placeholder="Ex: Liquidez D+0, FGC ou patrimônio separado, sem assinatura paga"></textarea>
             <button class="btn-primary" id="btnRadarRun" type="submit">Varrer Mercado Agora</button>
           </form>
-          <div id="radarResult" style="margin-top:12px"></div>
+          <div id="radarResult" style="margin-top:10px"></div>
         </div>
       </section>
 
-      <!-- 8. NOVA TELA: CÓDIGO DE CONDUTA, CONFIGURAÇÃO DE AGENTES & AUDITORIA -->
+      <!-- 8. CÓDIGO DE CONDUTA, CONFIGURAÇÃO DE AGENTES & AUDITORIA -->
       <section id="tab-governanca" class="tab hidden">
         <div class="card">
           <h2>
             ⚖️ Código de Conduta do Conselho
             <button type="button" class="btn-ok" id="btnNewClause">+ Nova Cláusula</button>
           </h2>
-          <p class="item-sub" style="margin:0 0 10px">Toda alteração salva aqui passa a valer imediatamente na próxima resposta dos 4 agentes e do Conselho.</p>
+          <p class="item-sub hint" style="margin:0 0 9px">Toda alteração salva aqui passa a valer imediatamente na próxima resposta dos 5 agentes e do Conselho.</p>
           <div id="codigoCondutaList"><p class="item-sub">Carregando cláusulas...</p></div>
         </div>
 
         <div class="card">
-          <h2>🤖 Identidade, Cores, Avatares & Gatilhos (Back-End)</h2>
-          <p class="item-sub" style="margin:0 0 10px">Configure palavra de ativação, cores luminosas, avatar 2D/3D, voz e prompt direto no banco de dados.</p>
+          <h2>🧬 Identidade, Cores, Avatares & Gatilhos (Back-End)</h2>
+          <p class="item-sub hint" style="margin:0 0 9px">Configure palavra de ativação, cores luminosas, avatar 2D/3D, voz e prompt direto no banco de dados.</p>
           <div id="agentesConfigList"><p class="item-sub">Carregando agentes...</p></div>
         </div>
 
@@ -844,8 +630,8 @@
                 <option value="conselho">Conselho</option>
                 <option value="athena">A.T.H.E.N.A.</option>
                 <option value="jarvis">J.A.R.V.I.S.</option>
-                <option value="alfred">A.L.F.R.E.D.</option>
                 <option value="ratchet">R.A.T.C.H.E.T.</option>
+                <option value="alfred">A.L.F.R.E.D.</option>
                 <option value="poseidon">P.O.S.E.I.D.O.N.</option>
               </select>
             </div>
@@ -888,10 +674,10 @@
         </div>
       </section>
 
-      <!-- 10. PERSONALIZAÇÃO (CORES, PALETAS E PERFIL DE COMUNICAÇÃO) -->
+      <!-- 10. PERSONALIZAÇÃO (PALETAS, MODO LIMPO & PERFIL DE COMUNICAÇÃO) -->
       <section id="tab-personalizacao" class="tab hidden">
         <div class="card">
-          <h2>Estúdio de Paletas (Sem Código)</h2>
+          <h2>Estúdio de Paletas & Visual (Sem Código)</h2>
           <form id="temaForm">
             <label for="uiTema">Paleta Ativa</label>
             <select id="uiTema">
@@ -902,27 +688,18 @@
               <option value="custom">✨ Personalizada (Criar / Editar Abaixo)</option>
             </select>
 
-            <div id="customColorsWrap" class="hidden" style="margin-top:8px">
+            <div id="customColorsWrap" class="hidden" style="margin-top:7px">
               <div class="row-3">
-                <div>
-                  <label for="uiBg">Fundo</label>
-                  <input id="uiBg" type="color" value="#0f172a" />
-                </div>
-                <div>
-                  <label for="uiSurface">Cartões</label>
-                  <input id="uiSurface" type="color" value="#1e293b" />
-                </div>
-                <div>
-                  <label for="uiCustomAccent">Destaque</label>
-                  <input id="uiCustomAccent" type="color" value="#3b82f6" />
-                </div>
+                <div><label for="uiBg">Fundo</label><input id="uiBg" type="color" value="#0f172a" /></div>
+                <div><label for="uiSurface">Cartões</label><input id="uiSurface" type="color" value="#1e293b" /></div>
+                <div><label for="uiCustomAccent">Destaque</label><input id="uiCustomAccent" type="color" value="#3b82f6" /></div>
               </div>
               <div class="row-2" style="align-items:end">
                 <div>
-                  <label for="uiPresetName">Salvar como nova paleta (nome)</label>
+                  <label for="uiPresetName">Salvar como nova paleta</label>
                   <input id="uiPresetName" placeholder="Ex: Esmeralda, Lavanda..." />
                 </div>
-                <button type="button" class="btn-ghost" id="btnSavePreset" style="height:40px">+ Guardar na Lista</button>
+                <button type="button" class="btn-ghost" id="btnSavePreset" style="height:36px">+ Guardar</button>
               </div>
             </div>
 
@@ -935,10 +712,15 @@
               </label>
             </div>
 
+            <label class="check-row">
+              <input id="uiHideHints" type="checkbox" />
+              Modo enxuto (ocultar descrições e textos explicativos das telas)
+            </label>
+
             <button class="btn-primary" type="submit">Aplicar e Salvar no Meu Perfil</button>
             <div id="tMsg"></div>
           </form>
-          <div id="presetsSavedList" style="margin-top:10px"></div>
+          <div id="presetsSavedList" style="margin-top:9px"></div>
         </div>
 
         <div class="card">
@@ -958,14 +740,14 @@
       <section id="tab-permissoes" class="tab hidden">
         <div class="card">
           <h2>Permissões de Acesso & Módulos por Titular</h2>
-          <p class="item-sub" style="margin:0 0 10px">Os itens desmarcados ficam efetivamente ocultos na interface e bloqueados no servidor para aquele login.</p>
+          <p class="item-sub hint" style="margin:0 0 9px">Os itens desmarcados ficam efetivamente ocultos na interface e bloqueados no servidor para aquele login.</p>
           <div id="permissoesList"><p class="item-sub">Carregando usuários...</p></div>
           <div id="permMsg"></div>
         </div>
       </section>
     </main>
 
-    <!-- MODAL: EDITAR / NOVA CLÁUSULA DO CÓDIGO DE CONDUTA -->
+    <!-- MODAL: CLÁUSULA DO CÓDIGO DE CONDUTA -->
     <div id="clauseModal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-head">
@@ -982,8 +764,8 @@
                 <option value="GLOBAL">GLOBAL (Todos)</option>
                 <option value="ATHENA">ATHENA</option>
                 <option value="JARVIS">JARVIS</option>
-                <option value="ALFRED">ALFRED</option>
                 <option value="RATCHET">RATCHET</option>
+                <option value="ALFRED">ALFRED</option>
                 <option value="POSEIDON">POSEIDON</option>
               </select>
             </div>
@@ -1000,7 +782,7 @@
       </div>
     </div>
 
-    <!-- MODAL: EDITAR CONFIGURAÇÃO DO AGENTE NO BACK-END -->
+    <!-- MODAL: CONFIGURAR AGENTE NO BACK-END -->
     <div id="agentModal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-head">
@@ -1025,9 +807,9 @@
             <div><label for="agCorPrim">Cor Primária</label><input id="agCorPrim" type="color" /></div>
             <div><label for="agCorGlow">Cor de Brilho (Glow)</label><input id="agCorGlow" type="color" /></div>
           </div>
-          <label for="agAvatar2d">URL Avatar 2D (PNG/SVG/WEBP)</label>
+          <label for="agAvatar2d">URL Avatar 2D (PNG/SVG/WEBP/JPG)</label>
           <input id="agAvatar2d" type="url" placeholder="https://..." />
-          <label for="agAvatar3d">URL Avatar 3D (.glb — fase 3D)</label>
+          <label for="agAvatar3d">URL Avatar 3D (.glb fase 3D)</label>
           <input id="agAvatar3d" type="url" placeholder="https://..." />
           <div class="row-2">
             <div><label for="agVozTom">Tom de Voz</label><input id="agVozTom" placeholder="Ex: sereno, firme e nobre" /></div>
@@ -1060,7 +842,8 @@
           </div>
           <div class="row-2">
             <div><label for="ewTitular">Titular</label><select id="ewTitular"></select></div>
-            <div><label for="ewLiq">Liquidez</label>
+            <div>
+              <label for="ewLiq">Liquidez</label>
               <select id="ewLiq"><option value="IMEDIATA">Imediata</option><option value="MEDIA">Média</option><option value="BAIXA">Baixa</option></select>
             </div>
           </div>
@@ -1069,7 +852,6 @@
             <div><label for="ewOrdem">Ordem Visual</label><input id="ewOrdem" type="number" min="1" max="99" /></div>
           </div>
           <div class="bank-swatches" id="editBankSwatches"></div>
-
           <label for="ewSaldo">Saldo Inicial na Data de Corte (R$)</label>
           <input id="ewSaldo" type="number" step="0.01" />
 
@@ -1083,7 +865,8 @@
 
           <div id="ewInvWrap" class="hidden">
             <div class="row-2">
-              <div><label for="ewIndex">Indexador</label>
+              <div>
+                <label for="ewIndex">Indexador</label>
                 <select id="ewIndex">
                   <option value="">Não aplicável</option><option value="CDI">CDI (%)</option>
                   <option value="SELIC">SELIC (%)</option><option value="IPCA">IPCA + (%)</option>
@@ -1146,2403 +929,8 @@
     </nav>
   </div>
 
-  <script>
-    // === CONFIGURAÇÃO DO SEU SUPABASE ===
-    const SUPABASE_URL = 'https://qraugqggzlkvqjhdhyuv.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_rQRydRDERmu7M4EfdQjs6Q_B8v0PImR';
-    const EDGE_FN_NAME = 'jarvis_brain';
-
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-
-    const BANK_PRESETS = [
-      { nome: 'Mercado Pago', cor: '#009ee3' },
-      { nome: 'PicPay', cor: '#21c25e' },
-      { nome: 'Nubank', cor: '#820ad1' },
-      { nome: 'Bradesco / Amazon', cor: '#cc092f' },
-      { nome: 'Itaú', cor: '#ec7000' },
-      { nome: 'Inter', cor: '#ff7a00' },
-      { nome: 'Alelo', cor: '#00704a' },
-      { nome: '99', cor: '#e6b800' },
-      { nome: 'Caixa', cor: '#005ca9' },
-      { nome: 'Neutro', cor: '#475569' }
-    ];
-
-    const AGENT_CHIPS = {
-      jarvis: [
-        { label: 'Diagnóstico + Selic', msg: 'Faça um diagnóstico rápido da minha situação atual com base nas minhas carteiras e diretrizes e informe a taxa Selic atual.' },
-        { label: 'Cofrinhos e Aportes', msg: 'Analise meus cofrinhos, tetos promocionais e datas limite de taxa e diga onde direcionar o próximo aporte.' },
-        { label: 'Raio-X de Caixa', msg: 'Quais vencimentos e faturas exigem atenção imediata frente ao saldo líquido em CONTA (sem misturar VA)?' }
-      ],
-      athena: [
-        { label: '⚖️ Revisar Código de Conduta', msg: 'A.T.H.E.N.A., vamos revisar cláusula por cláusula o nosso Código de Conduta vigente. Aponte lacunas, ambiguidades, riscos de conflito entre os agentes e sugira redações mais sólidas para lapidarmos juntos.' },
-        { label: 'Priorizar Energia & Projetos', msg: 'A.T.H.E.N.A., avalie minha alocação atual de tempo e energia entre carreira, casamento, finanças e a construção do Conselho. Onde estou dispersando foco?' },
-        { label: 'Auditar Meus Vieses', msg: 'A.T.H.E.N.A., conduza uma breve auditoria estratégica dos meus principais riscos de decisão neste trimestre e me faça 3 perguntas difíceis.' }
-      ],
-      alfred: [
-        { label: 'Estruturar Escopo Técnico', msg: 'A.L.F.R.E.D., preciso estruturar o escopo técnico, entregáveis e critérios de aceite de um projeto (sem dados sensíveis reais). Quais informações mínimas você precisa?' },
-        { label: 'Revisar SQL / DAX / Python', msg: 'A.L.F.R.E.D., prepare-se para revisar uma lógica técnica anonimizada de banco de dados / BI com foco em performance, clareza e auditabilidade.' },
-        { label: 'Checklist de Entrega', msg: 'A.L.F.R.E.D., monte um checklist objetivo de validação pré-entrega para um pipeline analítico corporativo.' }
-      ],
-      ratchet: [
-  { label: '🩺 Check-up da Rotina', msg: 'R.A.T.C.H.E.T., avalie meu cenário atual de saúde e bem-estar e liste quais dados básicos devemos registrar primeiro para mim e para Letícia.' },
-  { label: '💧 Hidratação, Sono & Dieta', msg: 'R.A.T.C.H.E.T., monte uma rotina prática de acompanhamento de hidratação, sono, alimentação e leitura sem gerar sobrecarga.' },
-  { label: '🔬 Evidência Biomédica', msg: '[analitico] R.A.T.C.H.E.T., quais marcadores laboratoriais preventivos têm melhor evidência científica para um adulto jovem acompanhar anualmente?' }
-],
-      poseidon: [
-        { label: 'Teste Pre-Mortem', msg: 'P.O.S.E.I.D.O.N., imagine que meu plano atual de construir este ecossistema pessoal de IAs fracassou daqui a 6 meses. Quais foram as 5 causas mais prováveis da ruína?' },
-        { label: 'Expor Contradições', msg: 'P.O.S.E.I.D.O.N., procure contradições lógicas ou excesso de otimismo na forma como estou estruturando a governança do Conselho.' },
-        { label: 'Onde Isso Pode Quebrar?', msg: 'P.O.S.E.I.D.O.N., aponte os gargalos técnicos, financeiros ou comportamentais que ainda não estou vendo.' }
-      ],
-      conselho: [
-        { label: 'Deliberar Decisão Estratégica', msg: 'Conselho, preciso deliberar sobre a prioridade dos próximos 30 dias: focar 100% em consolidação financeira/casamento ou acelerar a fase de comandos de voz com fones de ouvido?' },
-        { label: 'Tempo vs. Caixa', msg: 'Conselho, avaliem se vale investir tempo e recurso agora em automação de voz no Android ou aguardar fechar as metas financeiras de dezembro.' },
-        { label: 'Testar Governança', msg: 'Conselho, façam uma simulação de deliberação sobre como calibrar o equilíbrio entre autonomia das IAs e controle humano no dia a dia.' }
-      ]
-    };
-
-    const AGENT_PLACEHOLDERS = {
-      jarvis: 'Ex: Vale comprar um equipamento de R$ 1.800 em 10x agora ou esperar?',
-      athena: 'Ex: Vamos lapidar a cláusula 1 do Código de Conduta / Qual habilidade devo priorizar agora?',
-      alfred: 'Ex: Preciso modelar uma consulta SQL anonimizada para atribuir leads a faturamento...',
-      ratchet: 'Ex: Estou com dor de garganta e febre baixa / Como otimizar sono e hidratação esta semana?',
-      poseidon: 'Ex: Ataque minha premissa de que consigo manter esse ritmo sem desgaste...',
-      conselho: 'Descreva a decisão ou dilema para os 4 agentes deliberarem e submeterem ao seu voto...'
-    };
-
-    const AGENT_FALLBACKS = [
-      { slug: 'jarvis', nome: 'J.A.R.V.I.S.', acronimo: 'Jurisdição Automatizada, Rentável, Valorativa, Integrada e Segura', dominio: 'Material, Caixa & Investimentos', nivel_desempate: 2, palavra_ativacao: 'jarvis', visual_config: { cor_primaria: '#0ea5e9', cor_glow: '#38bdf8', animacao: 'pulse_ring', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'polido e preciso', velocidade: 1.0, chime_url: '' } },
-      { slug: 'athena', nome: 'A.T.H.E.N.A.', acronimo: 'Arquitetura Teórica, Heurística, Estratégica, Norteadora e Aprofundada', dominio: 'Estratégia, Sabedoria & Presidência', nivel_desempate: 1, palavra_ativacao: 'athena', visual_config: { cor_primaria: '#d4af37', cor_glow: '#60a5fa', animacao: 'aurora_gold', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'sereno e firme', velocidade: 0.96, chime_url: '' } },
-      { slug: 'alfred', nome: 'A.L.F.R.E.D.', acronimo: 'Agente Leal, Focado, Resolutivo, Eficiente e Disciplinado', dominio: 'Projetos Técnicos & Execução', nivel_desempate: 3, palavra_ativacao: 'alfred', visual_config: { cor_primaria: '#10b981', cor_glow: '#34d399', animacao: 'grid_scan', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'sóbrio e metódico', velocidade: 1.02, chime_url: '' } },
-      { slug: 'poseidon', nome: 'P.O.S.E.I.D.O.N.', acronimo: 'Potência Opositora, Soberana, Entrópica, Inevitável, Desafiante, Obstante e Necessária', dominio: 'Red Team & Teste de Estresse', nivel_desempate: 4, palavra_ativacao: 'poseidon', visual_config: { cor_primaria: '#ef4444', cor_glow: '#f97316', animacao: 'storm_wave', avatar_2d_url: '', avatar_3d_url: '' }, voz_config: { tom: 'grave e incisivo', velocidade: 0.95, chime_url: '' } }
-    ];
-
-    let currentProfile = null;
-    let usuariosCache = [];
-    let carteirasCache = [];
-    let arquivadasCache = [];
-    let radarCache = [];
-    let metasCache = [];
-    let fluxoCache = [];
-    let lancamentosCache = [];
-    let aportesCache = [];
-    let prioCache = [];
-    let agentesCache = [];
-    let codigoCondutaCache = [];
-    let auditoriaCache = [];
-    let diasPlanoCache = null;
-    let expandedWallets = new Set();
-    let activeAgent = localStorage.getItem('jarvis_active_agent') || 'jarvis';
-    let privacyMode = localStorage.getItem('jarvis_privacy') === '1';
-    let userPrefs = { tema: 'jarvis-dark', accent: '', custom: { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' }, presets: [] };
-    let fluxoChartInstance = null;
-    let investChartInstance = null;
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-
-    // === UTILITÁRIOS & SANITIZAÇÃO ===
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    const safeColor = (hex, fallback = '#0ea5e9') => (/^#[0-9a-fA-F]{3,8}$/.test(String(hex || '').trim()) ? String(hex).trim() : fallback);
-
-    function inlineMd(raw) {
-  return String(raw || '').split(/(`[^`\n]+`)/g).map((part) => {
-    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
-      return `<code class="md-code">${esc(part.slice(1, -1))}</code>`;
-    }
-    let s = esc(part);
-    s = s.replace(/\*\*\*([^*\n]+?)\*\*\*/g, '<strong><em>$1</em></strong>');
-    s = s.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)/g, '<em>$1</em>');
-    s = s.replace(/~~([^~\n]+?)~~/g, '<del>$1</del>');
-    return s;
-  }).join('');
-}
-
-function formatAiText(text) {
-  const codeBlocks = [];
-  let src = String(text || '').replace(/\r\n?/g, '\n');
-  src = src.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, _lang, code) => {
-    const idx = codeBlocks.length;
-    codeBlocks.push(`<pre class="md-pre"><code>${esc(code.replace(/\n$/, ''))}</code></pre>`);
-    return `\n@@CODEBLOCK_${idx}@@\n`;
-  });
-
-  const lines = src.split('\n');
-  const out = [];
-  let i = 0;
-
-  while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
-    if (!trimmed) { i++; continue; }
-
-    const cbMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
-    if (cbMatch) { out.push(codeBlocks[Number(cbMatch[1])]); i++; continue; }
-
-    if (/^([-*_])\s*\1\s*\1[\s\1]*$/.test(trimmed)) {
-      out.push('<hr class="md-hr" />');
-      i++; continue;
-    }
-
-    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
-    if (hMatch) {
-      out.push(`<div class="md-h md-h${hMatch[1].length}">${inlineMd(hMatch[2])}</div>`);
-      i++; continue;
-    }
-
-    if (trimmed.startsWith('|') && i + 1 < lines.length && /^\|?[\s:-]+\|/.test(lines[i + 1].trim())) {
-      const tblLines = [];
-      while (i < lines.length && lines[i].trim().includes('|')) {
-        tblLines.push(lines[i].trim());
-        i++;
-      }
-      const splitCells = (row) => row.replace(/^\||\|$/g, '').split('|').map((c) => inlineMd(c.trim()));
-      const headers = splitCells(tblLines[0]);
-      const bodyRows = tblLines.slice(2).map(splitCells);
-      out.push(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${bodyRows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
-      continue;
-    }
-
-    if (/^>\s?/.test(trimmed)) {
-      const qLines = [];
-      while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
-        qLines.push(inlineMd(lines[i].trim().replace(/^>\s?/, '')));
-        i++;
-      }
-      out.push(`<blockquote class="md-quote">${qLines.join('<br>')}</blockquote>`);
-      continue;
-    }
-
-    if (/^\s*[-*•]\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
-        items.push(`<li>${inlineMd(lines[i].replace(/^\s*[-*•]\s+/, ''))}</li>`);
-        i++;
-      }
-      out.push(`<ul class="md-list">${items.join('')}</ul>`);
-      continue;
-    }
-
-    if (/^\s*\d+[.)]\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-        items.push(`<li>${inlineMd(lines[i].replace(/^\s*\d+[.)]\s+/, ''))}</li>`);
-        i++;
-      }
-      out.push(`<ol class="md-list">${items.join('')}</ol>`);
-      continue;
-    }
-
-    const pLines = [];
-    while (
-      i < lines.length &&
-      lines[i].trim() &&
-      !/^@@CODEBLOCK_\d+@@$/.test(lines[i].trim()) &&
-      !/^(#{1,4})\s+/.test(lines[i].trim()) &&
-      !/^([-*_])\s*\1\s*\1[\s\1]*$/.test(lines[i].trim()) &&
-      !/^>\s?/.test(lines[i].trim()) &&
-      !/^\s*[-*•]\s+/.test(lines[i]) &&
-      !/^\s*\d+[.)]\s+/.test(lines[i])
-    ) {
-      pLines.push(inlineMd(lines[i]));
-      i++;
-    }
-    out.push(`<p class="md-p">${pLines.join('<br>')}</p>`);
-  }
-
-  return out.join('');
-}
-    function renderSourcesHtml(fontes) {
-      if (!Array.isArray(fontes) || !fontes.length) return '';
-      const seen = new Set();
-      const links = fontes.filter((f) => f?.url && !seen.has(f.url) && seen.add(f.url)).slice(0, 6);
-      if (!links.length) return '';
-      return `<div class="sources-wrap">${links.map((f) => `<a class="source-link" href="${esc(f.url)}" target="_blank" rel="noopener">🔗 ${esc(f.titulo || f.url)}</a>`).join('')}</div>`;
-    }
-    const todayISO = () => {
-      const d = new Date();
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    };
-    const parseLocalISO = (iso) => {
-      if (!iso) return null;
-      const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-      return new Date(y, m - 1, d);
-    };
-    const parseMoney = (s) => {
-      const clean = String(s ?? '').trim().replace(/R\$\s?/i, '');
-      if (!clean) return NaN;
-      return parseFloat(clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean);
-    };
-    const monthLabel = (iso) => {
-      const [y, m] = iso.split('-');
-      const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-      return `${nomes[parseInt(m, 10) - 1]}/${y.slice(2)}`;
-    };
-    const brDate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
-    const brDateTime = (iso) => {
-      if (!iso) return '';
-      const d = new Date(iso);
-      return isNaN(d.getTime()) ? brDate(iso) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    };
-    const showMsg = (id, text, ok = true) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.className = `msg ${ok ? 'msg-ok' : 'msg-err'}`;
-      el.textContent = text;
-    };
-
-    const getSessionTag = (slug) => {
-      const k = `jarvis_sess_${slug}`;
-      let tag = localStorage.getItem(k);
-      if (!tag) {
-        tag = 'padrao';
-        localStorage.setItem(k, tag);
-      }
-      return tag;
-    };
-    const rotateSessionTag = (slug) => {
-      const tag = `s_${Date.now().toString(36)}`;
-      localStorage.setItem(`jarvis_sess_${slug}`, tag);
-      return tag;
-    };
-
-    // === PRIVACIDADE ===
-    const fmtMoney = (v) => (privacyMode ? 'R$ •••••' : brl.format(Number(v || 0)));
-    const fmtSignedMoney = (v, sinal = '') => (privacyMode ? 'R$ •••••' : `${sinal}${brl.format(Number(v || 0))}`);
-
-    function updatePrivacyUI() {
-      const btn = document.getElementById('btnPrivacy');
-      if (btn) btn.textContent = privacyMode ? '🙈' : '👁️';
-      localStorage.setItem('jarvis_privacy', privacyMode ? '1' : '0');
-    }
-    document.getElementById('btnPrivacy').addEventListener('click', () => {
-      privacyMode = !privacyMode;
-      updatePrivacyUI();
-      rerenderAllVisuals();
-    });
-
-    // === ESTÚDIO DE PALETAS COM LUMINÂNCIA RELATIVA (WCAG 2.1) ===
-    const CUSTOM_VARS = ['--bg', '--surface', '--surface-2', '--accent', '--accent-light', '--text', '--muted', '--border'];
-    function hexToRgb(hex) {
-      const h = safeColor(hex, '#334155').replace('#', '');
-      const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
-      const n = parseInt(full, 16) || 0;
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-    }
-    function relLuminance(hex) {
-      const [r, g, b] = hexToRgb(hex).map((v) => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    }
-    function mixHex(hex1, hex2, w = 0.5) {
-      const a = hexToRgb(hex1), b = hexToRgb(hex2);
-      return '#' + a.map((v, i) => Math.round(v * (1 - w) + b[i] * w).toString(16).padStart(2, '0')).join('');
-    }
-    function tintBg(hex, alpha = 0.16) {
-      const [r, g, b] = hexToRgb(hex);
-      return `linear-gradient(90deg, rgba(${r},${g},${b},${alpha}) 0%, var(--surface-2) 68%)`;
-    }
-
-    function applyTheme(prefs = {}) {
-      const root = document.documentElement;
-      CUSTOM_VARS.forEach((v) => root.style.removeProperty(v));
-      const tema = prefs.tema || 'jarvis-dark';
-
-      if (tema === 'custom' && prefs.custom) {
-        root.removeAttribute('data-theme');
-        const c = prefs.custom;
-        const isLight = relLuminance(c.surface) > 0.35;
-        root.style.setProperty('--bg', c.bg);
-        root.style.setProperty('--surface', c.surface);
-        root.style.setProperty('--surface-2', isLight ? mixHex(c.surface, '#000000', 0.07) : mixHex(c.surface, '#ffffff', 0.08));
-        root.style.setProperty('--border', isLight ? mixHex(c.surface, '#000000', 0.16) : mixHex(c.surface, '#ffffff', 0.16));
-        root.style.setProperty('--text', isLight ? '#182026' : '#f1f5f9');
-        root.style.setProperty('--muted', isLight ? '#556270' : '#94a3b8');
-        root.style.setProperty('--accent-light', c.accent);
-        root.style.setProperty('--accent', mixHex(c.accent, '#000000', 0.25));
-      } else {
-        root.setAttribute('data-theme', tema);
-        if (prefs.accent) root.style.setProperty('--accent-light', prefs.accent);
-      }
-
-      const surf = getComputedStyle(root).getPropertyValue('--surface').trim();
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta && surf) meta.setAttribute('content', surf);
-      localStorage.setItem('jarvis_theme_cache', JSON.stringify(prefs));
-      if (fluxoCache.length) renderFluxoChart(fluxoCache);
-      if (carteirasCache.length) renderInvestDashboard();
-    }
-    try {
-      const cached = JSON.parse(localStorage.getItem('jarvis_theme_cache') || '{}');
-      if (cached.tema) applyTheme(cached);
-    } catch {}
-
-    function renderBankSwatches(containerId, inputId) {
-      const box = document.getElementById(containerId);
-      if (!box) return;
-      box.innerHTML = BANK_PRESETS.map((b) =>
-        `<button type="button" class="bank-dot" title="${esc(b.nome)}" style="background:${b.cor}" onclick="document.getElementById('${inputId}').value='${b.cor}'"></button>`
-      ).join('');
-    }
-    renderBankSwatches('newBankSwatches', 'cCor');
-    renderBankSwatches('editBankSwatches', 'ewCor');
-
-    // === CHAMADA AO CÉREBRO (EDGE FUNCTION) ===
-    async function callJarvisBrain(body) {
-      const { data, error } = await db.functions.invoke(EDGE_FN_NAME, { body });
-      if (error) {
-        let msg = error.message || 'Erro ao chamar jarvis_brain.';
-        try {
-          if (error.context) {
-            const status = error.context.status ? `[HTTP ${error.context.status}] ` : '';
-            const raw = await error.context.text();
-            if (raw) {
-              try {
-                const parsed = JSON.parse(raw);
-                msg = status + (parsed.error || parsed.message || parsed.msg || raw);
-              } catch {
-                msg = status + raw.slice(0, 220);
-              }
-            } else if (status) {
-              msg = status + msg;
-            }
-          }
-        } catch {}
-        throw new Error(msg);
-      }
-      if (data?.error) throw new Error(data.error);
-      if (data?.indicadores_bcb?.cdi_anualizado_aa?.valor) {
-        const cdiVal = Number(data.indicadores_bcb.cdi_anualizado_aa.valor);
-        localStorage.setItem('jarvis_last_cdi', String(cdiVal));
-        document.getElementById('simCdi').value = cdiVal.toFixed(2);
-      }
-      return data;
-    }
-
-    // === PERMISSÕES EFETIVAS NA INTERFACE ===
-    function getMyPerms() {
-      const defaults = { jarvis: true, investimentos: true, athena: true, ratchet: true, alfred: true, poseidon: true };
-      return { ...defaults, ...(currentProfile?.permissoes_modulos || {}) };
-    }
-
-    function applyPermissionsUI() {
-      const perms = getMyPerms();
-      document.querySelectorAll('[data-perm]').forEach((el) => {
-        const key = el.getAttribute('data-perm');
-        el.classList.toggle('hidden', perms[key] === false);
-      });
-      const patGroup = document.getElementById('drawerGroupPatrimonio');
-      if (patGroup) patGroup.classList.toggle('hidden', perms.investimentos === false);
-
-      // Ajusta colunas da barra inferior conforme botões visíveis
-      const nav = document.getElementById('bottomNav');
-      if (nav) {
-        const visibleCount = Array.from(nav.children).filter((b) => !b.classList.contains('hidden')).length;
-        nav.style.gridTemplateColumns = `repeat(${Math.max(1, visibleCount)}, 1fr)`;
-      }
-
-      // Garante que o agente ativo seja permitido para este login
-      const allowedAgents = ['athena', 'jarvis', 'alfred','ratchet', 'poseidon'].filter((s) => perms[s] !== false);
-      if (perms.athena !== false) allowedAgents.push('conselho');
-      if (!allowedAgents.includes(activeAgent)) {
-        activeAgent = allowedAgents[0] || 'jarvis';
-      }
-      renderAgentHub();
-    }
-
-    // === NAVEGAÇÃO, MENU DRAWER E MODAIS ===
-    function openDrawer() { document.getElementById('menuDrawer').classList.remove('hidden'); }
-    function closeDrawer() { document.getElementById('menuDrawer').classList.add('hidden'); }
-    window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
-
-    document.getElementById('btnOpenMenu').addEventListener('click', openDrawer);
-    document.getElementById('navMenuBtn').addEventListener('click', openDrawer);
-    document.getElementById('btnCloseMenu').addEventListener('click', closeDrawer);
-    document.getElementById('menuDrawer').addEventListener('click', (e) => {
-      if (e.target.id === 'menuDrawer') closeDrawer();
-    });
-
-    window.switchTab = (tabName) => {
-      const perms = getMyPerms();
-      if (tabName === 'invest' && perms.investimentos === false) tabName = 'painel';
-      document.querySelectorAll('nav button[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
-      document.querySelectorAll('.drawer-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === tabName));
-      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== `tab-${tabName}`));
-      closeDrawer();
-      if (tabName === 'invest') renderInvestDashboard();
-      if (tabName === 'painel' && fluxoCache.length) renderFluxoChart(fluxoCache);
-      if (tabName === 'jarvis') { renderAgentHub(); loadChatSessionHistory(); }
-      if (tabName === 'governanca') { renderCodigoConduta(); renderAgentesConfig(); renderAuditoriaList(); }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
-    document.querySelectorAll('nav button[data-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-    document.querySelectorAll('.drawer-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.nav));
-    });
-
-    // === AUTENTICAÇÃO ===
-    async function initSession() {
-      updatePrivacyUI();
-      const savedCdi = localStorage.getItem('jarvis_last_cdi');
-      if (savedCdi) document.getElementById('simCdi').value = Number(savedCdi).toFixed(2);
-
-      const { data: { session } } = await db.auth.getSession();
-      if (session) {
-        document.getElementById('loginView').classList.add('hidden');
-        document.getElementById('appShell').classList.remove('hidden');
-        document.getElementById('lData').value = todayISO();
-        await loadAll(session.user);
-      } else {
-        document.getElementById('loginView').classList.remove('hidden');
-        document.getElementById('appShell').classList.add('hidden');
-      }
-    }
-
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('loginEmail').value.trim();
-      const password = document.getElementById('loginPass').value;
-      const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error) showMsg('loginMsg', `Erro: ${error.message}`, false);
-      else initSession();
-    });
-
-    document.getElementById('btnLogout').addEventListener('click', async () => {
-      await db.auth.signOut();
-      initSession();
-    });
-    document.getElementById('btnRefresh').addEventListener('click', () => initSession());
-
-    // === CARGA PRINCIPAL ===
-    async function loadAll(authUser) {
-      const [
-        usersRes, saldosRes, arqRes, radarRes, metasRes, diasRes,
-        fluxoRes, lancRes, aportesRes, dirRes, prioRes,
-        agentesRes, codigoRes, auditRes
-      ] = await Promise.all([
-        db.from('usuarios').select('*').order('nome', { ascending: true }),
-        db.from('vw_saldos_e_limites').select('*').order('ordem_exibicao', { ascending: true }),
-        db.from('carteiras').select('*').eq('ativa', false).order('nome', { ascending: true }),
-        db.from('vw_radar_vencimentos').select('*'),
-        db.from('vw_painel_metas_mes').select('*').order('pct_consumido', { ascending: false }),
-        db.from('vw_dias_no_plano').select('*').maybeSingle(),
-        db.from('vw_fluxo_mensal_carteiras').select('*').order('mes_fatura', { ascending: true }),
-        db.from('lancamentos').select('id, carteira_id, data_compra, mes_fatura, categoria, descricao, valor, tipo, planejado, parcela_atual, total_parcelas, grupo_parcelamento, carteiras:carteira_id(nome)').order('data_compra', { ascending: false }).order('criado_em', { ascending: false }).limit(60),
-        db.from('lancamentos').select('id, data_compra, valor, tipo, descricao, carteiras:carteira_id(nome), dest:carteira_destino_id(nome)').in('tipo', ['APORTE_RESERVA', 'APORTE_INVESTIMENTO']).order('data_compra', { ascending: false }).order('criado_em', { ascending: false }).limit(12),
-        db.from('diretrizes_jarvis').select('*').eq('ativa', true).order('atualizado_em', { ascending: false }),
-        db.from('mapa_prioridades').select('*').neq('status', 'CONCLUIDO').order('prioridade', { ascending: true }),
-        db.from('agentes_conselho').select('*').order('nivel_desempate', { ascending: true }),
-        db.from('codigo_conduta').select('*').order('ordem', { ascending: true }),
-        db.from('auditoria_conselho').select('*').order('criado_em', { ascending: false }).limit(120)
-      ]);
-
-      usuariosCache = usersRes.data || [];
-      currentProfile = usuariosCache.find((u) => u.auth_user_id === authUser.id) || null;
-      document.getElementById('userNameLabel').textContent = currentProfile ? currentProfile.nome : authUser.email;
-      document.getElementById('profileWarning').classList.toggle('hidden', !!currentProfile);
-
-      if (currentProfile) {
-        document.getElementById('pTom').value = currentProfile.tom_ia || '';
-        document.getElementById('pFoco').value = currentProfile.foco_alertas || '';
-        const p = currentProfile.preferencias_ui || {};
-        userPrefs = {
-          tema: p.tema || 'jarvis-dark',
-          accent: p.accent || '',
-          custom: p.custom || { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' },
-          presets: Array.isArray(p.presets) ? p.presets : []
-        };
-        syncThemeFormUI();
-        applyTheme(userPrefs);
-      }
-
-      carteirasCache = saldosRes.data || [];
-      arquivadasCache = arqRes.data || [];
-      radarCache = radarRes.data || [];
-      metasCache = metasRes.data || [];
-      diasPlanoCache = diasRes.data;
-      fluxoCache = fluxoRes.data || [];
-      lancamentosCache = lancRes.data || [];
-      aportesCache = aportesRes.data || [];
-      prioCache = prioRes.data || [];
-      agentesCache = (agentesRes.data && agentesRes.data.length) ? agentesRes.data : AGENT_FALLBACKS;
-      codigoCondutaCache = codigoRes.data || [];
-      auditoriaCache = auditRes.data || [];
-
-      const media3 = calcMediaUltimos3Aportes();
-      document.getElementById('simAporte').value = media3.toFixed(2);
-
-      populateUserSelects(usuariosCache);
-      populateWalletSelects(carteirasCache);
-      applyPermissionsUI();
-      renderDiretrizes(dirRes.data || []);
-      renderPrioridades(prioCache);
-      renderPermissoes(usuariosCache);
-      renderAgentHub();
-      renderCodigoConduta();
-      renderAgentesConfig();
-      renderAuditoriaList();
-      loadChatSessionHistory();
-      rerenderAllVisuals();
-    }
-
-    function rerenderAllVisuals() {
-      renderKPIs(carteirasCache, fluxoCache, diasPlanoCache);
-      renderRadar(radarCache);
-      renderMetas(metasCache);
-      renderFluxoChart(fluxoCache);
-      renderRecent(lancamentosCache.slice(0, 10));
-      renderExtrato();
-      renderCarteiras(carteirasCache);
-      renderArquivadas(arquivadasCache);
-      renderInvestDashboard();
-    }
-
-    function populateUserSelects(users) {
-      const opts = '<option value="">Conjunta / Casal</option>' +
-        users.map((u) => `<option value="${u.id}">${esc(u.nome)}</option>`).join('');
-      document.getElementById('cTitular').innerHTML = opts;
-      document.getElementById('fResp').innerHTML = opts;
-      document.getElementById('ewTitular').innerHTML = opts;
-    }
-
-    function populateWalletSelects(list) {
-      const opts = list.map((c) => `<option value="${c.id}" data-tipo="${c.tipo}">${esc(c.nome)} (${esc(c.instituicao)} · ${c.tipo})</option>`).join('');
-      document.getElementById('lCarteira').innerHTML = opts || '<option value="">Cadastre uma carteira primeiro</option>';
-      document.getElementById('lDestino').innerHTML = opts;
-      document.getElementById('fCarteira').innerHTML = '<option value="">Selecionar depois</option>' + opts;
-      document.getElementById('elCart').innerHTML = opts;
-      document.getElementById('extFilterCart').innerHTML = '<option value="">Todas as carteiras</option>' + opts;
-      toggleLancFields();
-    }
-
-    // === PAINEL PRINCIPAL ===
-    function renderKPIs(saldos, fluxo, diasData) {
-      const sumBy = (tipos) => saldos.filter((c) => tipos.includes(c.tipo)).reduce((a, c) => a + Number(c.saldo_disponivel || 0), 0);
-      const mesAtual = todayISO().slice(0, 7) + '-01';
-      const faturasMes = fluxo
-        .filter((f) => f.tipo_carteira === 'CREDITO' && f.mes_fatura === mesAtual)
-        .reduce((a, f) => a + Number(f.total_despesas || 0), 0);
-
-      document.getElementById('kpiConta').textContent = fmtMoney(sumBy(['CONTA']));
-      document.getElementById('kpiVA').textContent = fmtMoney(sumBy(['VA']));
-      document.getElementById('kpiFatura').textContent = fmtMoney(faturasMes);
-      document.getElementById('kpiPatrimonio').textContent = fmtMoney(sumBy(['RESERVA', 'INVESTIMENTO']));
-
-      const dias = diasData ? Number(diasData.dias_no_plano_atual || 0) : 0;
-      document.getElementById('diasPlanoBadge').textContent = `${dias} ${dias === 1 ? 'dia' : 'dias'}`;
-    }
-
-    function renderRadar(items) {
-      const box = document.getElementById('radarContainer');
-      if (!items.length) {
-        box.innerHTML = '<p class="item-sub">Cadastre custos fixos no Menu → Custos Fixos & Metas (faturas entram automaticamente).</p>';
-        return;
-      }
-      const bMap = {
-        ATRASADO: ['b-danger', 'Atrasado'],
-        ALERTA: ['b-warn', 'Vence em breve'],
-        NO_PRAZO: ['b-free', 'No prazo'],
-        PAGO: ['b-ok', 'Pago']
-      };
-      box.innerHTML = items.map((r) => {
-        const [bClass, bText] = bMap[r.status_vencimento] || ['b-free', r.status_vencimento];
-        const diaTxt = r.pago_mes ? 'Quitado'
-          : r.dias_restantes < 0 ? `${Math.abs(r.dias_restantes)}d atraso`
-          : r.dias_restantes === 0 ? 'Vence hoje'
-          : `em ${r.dias_restantes}d`;
-        const acaoBtn = r.pago_mes ? ''
-          : r.origem_tipo === 'CUSTO_FIXO'
-            ? `<button class="btn-ok" onclick="pagarFixo('${r.origem_id}')">Pagar</button>`
-            : `<button class="btn-warn" onclick="prepararPgtoFatura('${r.origem_id}')">Lançar Pgto</button>`;
-        const aprox = (!privacyMode && !r.valor_exato) ? '≈ ' : '';
-        return `
-          <div class="list-item">
-            <div>
-              <div class="item-title">${esc(r.titulo)} <span class="badge ${bClass}">${bText}</span></div>
-              <div class="item-sub">Vence ${brDate(r.data_vencimento)} (${diaTxt}) · ${esc(r.forma_pagamento)}${r.carteira_padrao ? ' · ' + esc(r.carteira_padrao) : ''}</div>
-            </div>
-            <div class="actions-col">
-              <strong style="font-size:0.88rem">${aprox}${fmtMoney(r.valor_previsto)}</strong>
-              ${acaoBtn}
-            </div>
-          </div>`;
-      }).join('');
-    }
-
-    window.pagarFixo = async (origemId) => {
-      if (!currentProfile) return alert('Vincule seu usuário em public.usuarios primeiro.');
-      const item = radarCache.find((r) => r.origem_id === origemId && r.origem_tipo === 'CUSTO_FIXO');
-      if (!item) return;
-      const raw = prompt(`Valor efetivamente pago em "${item.titulo}" (R$):`, Number(item.valor_previsto).toFixed(2).replace('.', ','));
-      if (raw === null) return;
-      const val = parseMoney(raw);
-      if (!val || val <= 0) return alert('Valor inválido.');
-
-      const fallbackConta = !item.carteira_padrao ? (carteirasCache.find((c) => c.tipo === 'CONTA')?.id || null) : null;
-      const { error } = await db.rpc('pagar_compromisso_fixo', {
-        p_usuario_id: currentProfile.id,
-        p_compromisso_id: origemId,
-        p_valor_pago: val,
-        p_carteira_id: fallbackConta,
-        p_data_pagamento: todayISO()
-      });
-      if (error) alert(`Erro ao dar baixa: ${error.message}`);
-      else initSession();
-    };
-
-    window.prepararPgtoFatura = (cartaoId) => {
-      const item = radarCache.find((r) => r.origem_id === cartaoId && r.origem_tipo === 'FATURA_CARTAO');
-      if (!item) return;
-      const contaOrigem = carteirasCache.find((c) => c.tipo === 'CONTA');
-      document.getElementById('lTipo').value = 'PAGAMENTO_FATURA';
-      if (contaOrigem) document.getElementById('lCarteira').value = contaOrigem.id;
-      document.getElementById('lDestino').value = cartaoId;
-      document.getElementById('lValor').value = Number(item.valor_previsto).toFixed(2);
-      document.getElementById('lCategoria').value = 'Fatura';
-      document.getElementById('lDesc').value = item.titulo;
-      toggleLancFields();
-      switchTab('lancar');
-    };
-
-    function renderMetas(metas) {
-      const box = document.getElementById('metasContainer');
-      if (!metas.length) {
-        box.innerHTML = '<p class="item-sub">Cadastre seus tetos mensais em Menu → Custos Fixos & Metas.</p>';
-        return;
-      }
-      const colorMap = { VERDE: 'var(--ok)', AMARELO: 'var(--warn)', VERMELHO: 'var(--danger)', LIVRE_NO_PLANO: 'var(--free)' };
-      const badgeMap = { VERDE: ['b-ok', 'No ritmo'], AMARELO: ['b-warn', 'Atenção'], VERMELHO: ['b-danger', 'Limite'], LIVRE_NO_PLANO: ['b-free', 'Livre s/ culpa'] };
-
-      box.innerHTML = metas.map((m) => {
-        const pct = Math.min(100, Number(m.pct_consumido || 0));
-        const [bClass, bText] = badgeMap[m.status_alerta] || ['b-ok', m.status_alerta];
-        const comp = privacyMode
-          ? 'Modo privacidade'
-          : m.dif_pct_vs_anterior !== null
-            ? `${Number(m.dif_pct_vs_anterior) > 0 ? '+' : ''}${m.dif_pct_vs_anterior}% (${brl.format(m.dif_absoluta_vs_anterior)}) vs. mês ant.`
-            : 'Sem base no mês anterior';
-        return `
-          <div class="meta-row">
-            <div class="meta-top">
-              <span><strong>${esc(m.categoria)}</strong> <span class="badge ${bClass}">${bText}</span></span>
-              <span>${fmtMoney(m.gasto_atual)} / ${fmtMoney(m.teto_mensal)}</span>
-            </div>
-            <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${colorMap[m.status_alerta] || 'var(--ok)'}"></div></div>
-            <div class="meta-sub"><span>Resta: ${fmtMoney(m.saldo_restante)}</span><span>${comp}</span></div>
-          </div>`;
-      }).join('');
-    }
-
-    function renderFluxoChart(fluxo) {
-      const mesAtual = todayISO().slice(0, 7) + '-01';
-      const porMes = {};
-      fluxo.filter((f) => f.mes_fatura >= mesAtual).forEach((f) => {
-        if (!porMes[f.mes_fatura]) porMes[f.mes_fatura] = { credito: 0, contaVa: 0 };
-        if (f.tipo_carteira === 'CREDITO') porMes[f.mes_fatura].credito += Number(f.total_despesas || 0);
-        else porMes[f.mes_fatura].contaVa += Number(f.total_despesas || 0);
-      });
-      const meses = Object.keys(porMes).sort().slice(0, 6);
-      const styles = getComputedStyle(document.documentElement);
-      const mutedColor = styles.getPropertyValue('--muted').trim() || '#94a3b8';
-      const gridColor = styles.getPropertyValue('--border').trim() || '#334155';
-
-      const ctx = document.getElementById('fluxoChart');
-      if (fluxoChartInstance) fluxoChartInstance.destroy();
-      fluxoChartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: meses.map(monthLabel),
-          datasets: [
-            { label: 'Faturas (Crédito)', data: meses.map((m) => porMes[m].credito), backgroundColor: '#f59e0b', borderRadius: 6 },
-            { label: 'Conta / VA', data: meses.map((m) => porMes[m].contaVa), backgroundColor: '#3b82f6', borderRadius: 6 }
-          ]
-        },
-        options: {
-          responsive: true,
-          plugins: {
-            legend: { labels: { color: mutedColor, font: { size: 11 } } },
-            tooltip: { enabled: !privacyMode }
-          },
-          scales: {
-            x: { stacked: true, ticks: { color: mutedColor }, grid: { display: false } },
-            y: { stacked: true, ticks: { display: !privacyMode, color: mutedColor }, grid: { color: gridColor } }
-          }
-        }
-      });
-    }
-
-    // === LANÇAMENTOS RECENTES & EXTRATO (COM EDIÇÃO) ===
-    function buildLancRowHtml(i) {
-      const parc = i.total_parcelas > 1 ? ` (${i.parcela_atual}/${i.total_parcelas})` : '';
-      const entrada = ['RECEITA', 'RENDIMENTO'].includes(i.tipo);
-      const sinal = entrada ? '+ ' : '- ';
-      const cor = entrada ? 'var(--ok)' : 'var(--text)';
-      return `
-        <div class="list-item">
-          <div>
-            <div class="item-title">${esc(i.categoria)}${parc} ${i.descricao ? '· ' + esc(i.descricao) : ''}</div>
-            <div class="item-sub">${brDate(i.data_compra)} · ${esc(i.carteiras?.nome || '')} · ${esc(i.tipo)}</div>
-          </div>
-          <div class="actions-col">
-            <div style="font-weight:700;color:${cor}">${fmtSignedMoney(i.valor, sinal)}</div>
-            <div class="actions-row">
-              <button class="btn-info" onclick="openEditLanc('${i.id}')">Editar</button>
-              <button class="btn-danger" onclick="deleteLanc('${i.id}', '${i.grupo_parcelamento || ''}', ${i.total_parcelas})">Excluir</button>
-            </div>
-          </div>
-        </div>`;
-    }
-
-    function renderRecent(items) {
-      const box = document.getElementById('recentContainer');
-      box.innerHTML = items.length ? items.map(buildLancRowHtml).join('') : '<p class="item-sub">Nenhum lançamento ainda.</p>';
-    }
-
-    function renderExtrato() {
-      const box = document.getElementById('extratoList');
-      const fCart = document.getElementById('extFilterCart').value;
-      const fTipo = document.getElementById('extFilterTipo').value;
-      const filtered = lancamentosCache.filter((l) => (!fCart || l.carteira_id === fCart) && (!fTipo || l.tipo === fTipo));
-      box.innerHTML = filtered.length ? filtered.map(buildLancRowHtml).join('') : '<p class="item-sub">Nenhum lançamento com esses filtros.</p>';
-    }
-    document.getElementById('extFilterCart').addEventListener('change', renderExtrato);
-    document.getElementById('extFilterTipo').addEventListener('change', renderExtrato);
-
-    window.openEditLanc = (id) => {
-      const l = lancamentosCache.find((x) => x.id === id);
-      if (!l) return;
-      document.getElementById('elId').value = l.id;
-      document.getElementById('elData').value = (l.data_compra || '').slice(0, 10);
-      document.getElementById('elMes').value = (l.mes_fatura || l.data_compra || todayISO()).slice(0, 7);
-      document.getElementById('elCart').value = l.carteira_id || '';
-      document.getElementById('elValor').value = Number(l.valor || 0).toFixed(2);
-      document.getElementById('elCat').value = l.categoria || '';
-      document.getElementById('elDesc').value = l.descricao || '';
-      document.getElementById('elPlan').checked = l.planejado !== false;
-      document.getElementById('elMsg').textContent = '';
-      document.getElementById('editLancModal').classList.remove('hidden');
-    };
-
-    document.getElementById('editLancForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const id = document.getElementById('elId').value;
-      const mesYm = document.getElementById('elMes').value;
-      const { error } = await db.from('lancamentos').update({
-        data_compra: document.getElementById('elData').value,
-        mes_fatura: mesYm ? `${mesYm}-01` : undefined,
-        carteira_id: document.getElementById('elCart').value,
-        valor: parseFloat(document.getElementById('elValor').value),
-        categoria: document.getElementById('elCat').value.trim(),
-        descricao: document.getElementById('elDesc').value.trim() || null,
-        planejado: document.getElementById('elPlan').checked
-      }).eq('id', id);
-      if (error) showMsg('elMsg', `Erro: ${error.message}`, false);
-      else {
-        closeModal('editLancModal');
-        initSession();
-      }
-    });
-
-    window.deleteLanc = async (id, grupo, totalParc) => {
-      const msg = totalParc > 1 ? 'Excluir TODAS as parcelas desta compra?' : 'Excluir este lançamento?';
-      if (!confirm(msg)) return;
-      if (totalParc > 1 && grupo) await db.from('lancamentos').delete().eq('grupo_parcelamento', grupo);
-      else await db.from('lancamentos').delete().eq('id', id);
-      initSession();
-    };
-
-    // === DASHBOARD DE INVESTIMENTOS & MOTOR DE PROJEÇÃO ===
-    function calcMediaUltimos3Aportes() {
-      const ult3 = aportesCache.slice(0, 3);
-      if (!ult3.length) return 0;
-      return ult3.reduce((acc, a) => acc + Number(a.valor || 0), 0) / ult3.length;
-    }
-
-    function effectiveAnnualRate(wallet, cdiAa, ipcaAa, usePostPromo) {
-      const idx = wallet.indexador || 'CDI';
-      const baseTaxa = usePostPromo
-        ? Number(wallet.taxa_pos_promocao || (idx === 'CDI' || idx === 'SELIC' ? 100 : wallet.taxa_contratada || 100))
-        : Number(wallet.taxa_contratada || 100);
-      if (idx === 'CDI' || idx === 'SELIC') return (cdiAa / 100) * (baseTaxa / 100);
-      if (idx === 'IPCA') return (1 + ipcaAa / 100) * (1 + baseTaxa / 100) - 1;
-      return baseTaxa / 100;
-    }
-
-    function renderInvestDashboard() {
-      const invWallets = carteirasCache.filter((c) => ['RESERVA', 'INVESTIMENTO'].includes(c.tipo));
-      const cdiAa = parseFloat(document.getElementById('simCdi').value || '13.65');
-      const irRate = parseFloat(document.getElementById('simIr').value || '0.20');
-      const meses = parseInt(document.getElementById('simMeses').value || '12', 10);
-      const aporteMensal = Math.max(0, parseFloat(document.getElementById('simAporte').value || '0'));
-      const ipcaAa = 4.63;
-
-      const totalAtual = invWallets.reduce((s, w) => s + Number(w.saldo_disponivel || 0), 0);
-      const media3 = calcMediaUltimos3Aportes();
-      const hoje = new Date();
-
-      let rendMesAtual = 0;
-      invWallets.forEach((w) => {
-        const saldo = Number(w.saldo_disponivel || 0);
-        const dtFim = parseLocalISO(w.data_vencimento_ativo);
-        const promoExpirada = dtFim && hoje > dtFim;
-        const rPromo = effectiveAnnualRate(w, cdiAa, ipcaAa, promoExpirada);
-        const rPos = effectiveAnnualRate(w, cdiAa, ipcaAa, true);
-        const teto = w.teto_promocional ? Number(w.teto_promocional) : null;
-        const p1 = (teto && !promoExpirada) ? Math.min(saldo, teto) : saldo;
-        const p2 = (teto && !promoExpirada) ? Math.max(0, saldo - teto) : 0;
-        rendMesAtual += (p1 * (Math.pow(1 + rPromo, 1 / 12) - 1) + p2 * (Math.pow(1 + rPos, 1 / 12) - 1)) * (1 - irRate);
-      });
-
-      const simState = invWallets.map((w) => ({
-        ...w,
-        saldo: Number(w.saldo_disponivel || 0),
-        dtFim: parseLocalISO(w.data_vencimento_ativo),
-        teto: w.teto_promocional ? Number(w.teto_promocional) : null
-      }));
-
-      const labels = ['Hoje'];
-      const seriePatrimonio = [Number(totalAtual.toFixed(2))];
-      const serieAportado = [Number(totalAtual.toFixed(2))];
-      const eventos = [];
-      let totalAportadoAcum = totalAtual;
-
-      for (let m = 1; m <= meses; m++) {
-        const simDate = new Date(hoje.getFullYear(), hoje.getMonth() + m, 15);
-        const ym = `${simDate.getFullYear()}-${String(simDate.getMonth() + 1).padStart(2, '0')}`;
-        labels.push(monthLabel(ym));
-
-        simState.forEach((w) => {
-          const expirada = w.dtFim && simDate > w.dtFim;
-          if (expirada && !w._avisouVirada) {
-            w._avisouVirada = true;
-            eventos.push(`${w.nome} cai p/ ${w.taxa_pos_promocao || 100}% em ${monthLabel(ym)}`);
-          }
-          const rPromo = effectiveAnnualRate(w, cdiAa, ipcaAa, expirada);
-          const rPos = effectiveAnnualRate(w, cdiAa, ipcaAa, true);
-          const p1 = (w.teto && !expirada) ? Math.min(w.saldo, w.teto) : w.saldo;
-          const p2 = (w.teto && !expirada) ? Math.max(0, w.saldo - w.teto) : 0;
-          w.saldo += (p1 * (Math.pow(1 + rPromo, 1 / 12) - 1) + p2 * (Math.pow(1 + rPos, 1 / 12) - 1)) * (1 - irRate);
-        });
-
-        if (aporteMensal > 0) {
-          totalAportadoAcum += aporteMensal;
-          if (simState.length) {
-            let melhor = simState[0];
-            let melhorTaxa = -1;
-            simState.forEach((w) => {
-              const expirada = w.dtFim && simDate > w.dtFim;
-              const cabeNoTeto = !w.teto || w.saldo < w.teto;
-              const rEfetiva = effectiveAnnualRate(w, cdiAa, ipcaAa, expirada || !cabeNoTeto);
-              if (rEfetiva > melhorTaxa) { melhorTaxa = rEfetiva; melhor = w; }
-            });
-            melhor.saldo += aporteMensal;
-          } else {
-            const rm = Math.pow(1 + cdiAa / 100, 1 / 12) - 1;
-            const prev = seriePatrimonio[seriePatrimonio.length - 1];
-            seriePatrimonio.push(Number((prev * (1 + rm * (1 - irRate)) + aporteMensal).toFixed(2)));
-            serieAportado.push(Number(totalAportadoAcum.toFixed(2)));
-            continue;
-          }
-        }
-
-        seriePatrimonio.push(Number(simState.reduce((s, w) => s + w.saldo, 0).toFixed(2)));
-        serieAportado.push(Number(totalAportadoAcum.toFixed(2)));
-      }
-
-      const finalSaldo = seriePatrimonio[seriePatrimonio.length - 1] || 0;
-      const finalJuros = Math.max(0, finalSaldo - totalAportadoAcum);
-
-      document.getElementById('invKpiTotal').textContent = fmtMoney(totalAtual);
-      document.getElementById('invKpiQtd').textContent = `${invWallets.length} ${invWallets.length === 1 ? 'carteira' : 'carteiras'}`;
-      document.getElementById('invKpiRendMes').textContent = fmtMoney(rendMesAtual);
-      document.getElementById('invKpiTaxaMedia').textContent = `CDI ${cdiAa.toFixed(2)}% · IR ${(irRate * 100).toFixed(1)}%`;
-      document.getElementById('invKpiAporte3').textContent = fmtMoney(media3);
-      document.getElementById('invKpiAporteBase').textContent = aportesCache.length ? `base: ${Math.min(3, aportesCache.length)} aporte(s)` : 'sem aportes lançados';
-      document.getElementById('invKpiProjLabel').textContent = `Saldo em ${meses} meses`;
-      document.getElementById('invKpiProjTotal').textContent = fmtMoney(finalSaldo);
-      document.getElementById('invKpiProjJuros').textContent = privacyMode ? 'juros ocultos' : `+${brl.format(finalJuros)} juros líq.`;
-
-      document.getElementById('simObs').textContent = eventos.length
-        ? `Viradas automáticas consideradas na curva: ${eventos.join(' · ')}. Novos aportes simulados vão sempre para a maior taxa disponível abaixo do teto.`
-        : 'Novos aportes simulados são direcionados automaticamente para a maior taxa vigente. Edite as datas limite em Carteiras para simular viradas promocionais.';
-
-      const styles = getComputedStyle(document.documentElement);
-      const mutedColor = styles.getPropertyValue('--muted').trim() || '#94a3b8';
-      const gridColor = styles.getPropertyValue('--border').trim() || '#334155';
-      const ctx = document.getElementById('investChart');
-      if (investChartInstance) investChartInstance.destroy();
-      investChartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            { label: 'Patrimônio Projetado (Líq.)', data: seriePatrimonio, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.14)', fill: true, tension: 0.25, pointRadius: 2 },
-            { label: 'Capital Aportado (s/ juros)', data: serieAportado, borderColor: '#94a3b8', borderDash: [5, 4], fill: false, tension: 0.1, pointRadius: 0 }
-          ]
-        },
-        options: {
-          responsive: true,
-          plugins: { legend: { labels: { color: mutedColor, font: { size: 11 } } }, tooltip: { enabled: !privacyMode } },
-          scales: {
-            x: { ticks: { color: mutedColor, maxRotation: 0, autoSkip: true }, grid: { display: false } },
-            y: { ticks: { display: !privacyMode, color: mutedColor }, grid: { color: gridColor } }
-          }
-        }
-      });
-
-      const marcos = [3, 6, 12, 24].filter((x) => x <= meses);
-      document.getElementById('invProjTableWrap').innerHTML = `
-        <table class="proj-table">
-          <thead><tr><th>Marco</th><th class="num">Aportado</th><th class="num">Juros Líq.</th><th class="num">Saldo Final</th></tr></thead>
-          <tbody>
-            ${marcos.map((k) => {
-              const s = seriePatrimonio[k] || 0;
-              const a = serieAportado[k] || 0;
-              return `<tr><td>${k} meses (${labels[k]})</td><td class="num">${fmtMoney(a)}</td><td class="num" style="color:var(--ok)">${fmtSignedMoney(Math.max(0, s - a), '+')}</td><td class="num"><strong>${fmtMoney(s)}</strong></td></tr>`;
-            }).join('')}
-          </tbody>
-        </table>`;
-
-      const wBox = document.getElementById('invWalletsList');
-      wBox.innerHTML = !invWallets.length
-        ? '<p class="item-sub">Nenhuma carteira de Reserva ou Investimento ativa.</p>'
-        : invWallets.map((w) => {
-            const cor = safeColor(w.cor_card, '#10b981');
-            const diasFim = w.dias_para_fim_taxa;
-            const badgeFim = diasFim == null ? ''
-              : diasFim < 0 ? '<span class="badge b-danger">Promo encerrada</span>'
-              : diasFim <= 35 ? `<span class="badge b-warn">Fim taxa em ${diasFim}d (${brDate(w.data_vencimento_ativo)})</span>`
-              : `<span class="badge b-free">Até ${brDate(w.data_vencimento_ativo)}</span>`;
-            const posTxt = w.taxa_pos_promocao ? ` → após: ${w.taxa_pos_promocao}%` : '';
-            return `
-              <div class="list-item" style="border-left:4px solid ${cor};padding-left:10px">
-                <div>
-                  <div class="item-title">${esc(w.nome)} <span class="badge b-free">${esc(w.instituicao)}</span> ${badgeFim}</div>
-                  <div class="item-sub">${w.taxa_contratada ? w.taxa_contratada + '% ' + esc(w.indexador || 'CDI') : 'Taxa padrão'}${posTxt}${w.teto_promocional ? ' · Teto: ' + fmtMoney(w.teto_promocional) + (privacyMode ? '' : ` (${w.pct_teto_promocional || 0}%)`) : ''}</div>
-                </div>
-                <div class="actions-col">
-                  <strong>${fmtMoney(w.saldo_disponivel)}</strong>
-                  <button class="btn-info" onclick="openEditWallet('${w.id}')">Editar</button>
-                </div>
-              </div>`;
-          }).join('');
-
-      const apBox = document.getElementById('invAportesList');
-      apBox.innerHTML = !aportesCache.length
-        ? '<p class="item-sub">Nenhum aporte registrado ainda. Lance aportes na aba Lançar (Aporte Reserva ou Aporte Investimento).</p>'
-        : aportesCache.slice(0, 5).map((a, idx) => `
-            <div class="list-item">
-              <div>
-                <div class="item-title">${esc(a.dest?.nome || a.carteiras?.nome || 'Aporte')} ${idx < 3 ? '<span class="badge b-ok">Na média</span>' : ''}</div>
-                <div class="item-sub">${brDate(a.data_compra)} · ${esc(a.tipo)} ${a.descricao ? '· ' + esc(a.descricao) : ''}</div>
-              </div>
-              <strong>${fmtMoney(a.valor)}</strong>
-            </div>`).join('');
-    }
-
-    ['simCdi', 'simIr', 'simMeses', 'simAporte'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', renderInvestDashboard);
-    });
-    document.getElementById('btnResetAporte3').addEventListener('click', () => {
-      document.getElementById('simAporte').value = calcMediaUltimos3Aportes().toFixed(2);
-      renderInvestDashboard();
-    });
-
-    // === CARTEIRAS (ACORDEÃO, COR DO BANCO, EDITAR, ARQUIVADAS) ===
-    function renderCarteiras(list) {
-      const box = document.getElementById('carteirasList');
-      if (!list.length) { box.innerHTML = '<p class="item-sub">Nenhuma carteira cadastrada.</p>'; return; }
-      box.innerHTML = list.map((c) => {
-        const cor = safeColor(c.cor_card, '#334155');
-        const isOpen = expandedWallets.has(c.id);
-        const titularBadge = c.titular_nome ? `<span class="badge b-ok">${esc(c.titular_nome)}</span>` : '';
-        const taxaBadge = c.indexador && c.taxa_contratada ? `<span class="badge b-warn">${c.taxa_contratada}% ${esc(c.indexador)}</span>` : '';
-        const valorResumo = c.tipo === 'CREDITO' ? `Disp. ${fmtMoney(c.limite_disponivel)}` : fmtMoney(c.saldo_disponivel);
-
-        let detalhes = '';
-        if (c.tipo === 'CREDITO') {
-          detalhes = `Limite Total: <strong>${fmtMoney(c.limite_credito)}</strong> · Utilizado: ${fmtMoney(c.limite_utilizado)}<br>Fechamento dia ${c.dia_fechamento || '-'} · Vencimento dia ${c.dia_vencimento || '-'}`;
-        } else {
-          const tetoTxt = c.teto_promocional ? `<br>Teto promocional: ${fmtMoney(c.teto_promocional)} (${privacyMode ? '••%' : (c.pct_teto_promocional || 0) + '%'})` : '';
-          const vencTxt = c.data_vencimento_ativo ? `<br>Taxa válida até: <strong>${brDate(c.data_vencimento_ativo)}</strong>${c.taxa_pos_promocao ? ` (após: ${c.taxa_pos_promocao}%)` : ''}` : '';
-          detalhes = `Tipo: ${esc(c.tipo)} · Liquidez: ${esc(c.liquidez)} · Saldo inicial: ${fmtMoney(c.saldo_inicial)}${tetoTxt}${vencTxt}`;
-        }
-
-        const conciliarBtn = c.tipo !== 'CREDITO' ? `<button class="btn-ok" onclick="conciliarSaldo('${c.id}')">Conciliar</button>` : '';
-        return `
-          <div class="wallet-card ${isOpen ? 'expanded' : ''}" style="border-left-color:${cor}">
-            <div class="wallet-head" style="background:${tintBg(cor, 0.17)}" onclick="toggleWalletCard('${c.id}')">
-              <div class="wallet-head-left">
-                <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span> ${titularBadge} ${taxaBadge}</div>
-                <div class="item-sub">${esc(c.tipo)}</div>
-              </div>
-              <div class="wallet-head-right">
-                <strong style="font-size:0.9rem">${valorResumo}</strong>
-                <span class="wallet-chevron">▼</span>
-              </div>
-            </div>
-            <div class="wallet-body">
-              <div class="wallet-details">${detalhes}</div>
-              <div class="actions-row" style="justify-content:flex-start">
-                <button class="btn-info" onclick="openEditWallet('${c.id}')">Editar</button>
-                ${conciliarBtn}
-                <button class="btn-danger" onclick="arquivarCarteira('${c.id}')">Arquivar</button>
-              </div>
-            </div>
-          </div>`;
-      }).join('');
-
-      const allOpen = list.length > 0 && list.every((c) => expandedWallets.has(c.id));
-      document.getElementById('btnToggleAllWallets').textContent = allOpen ? 'Recolher tudo' : 'Expandir tudo';
-    }
-
-    window.toggleWalletCard = (id) => {
-      if (expandedWallets.has(id)) expandedWallets.delete(id);
-      else expandedWallets.add(id);
-      renderCarteiras(carteirasCache);
-    };
-
-    document.getElementById('btnToggleAllWallets').addEventListener('click', () => {
-      const allOpen = carteirasCache.length > 0 && carteirasCache.every((c) => expandedWallets.has(c.id));
-      if (allOpen) expandedWallets.clear();
-      else carteirasCache.forEach((c) => expandedWallets.add(c.id));
-      renderCarteiras(carteirasCache);
-    });
-
-    function renderArquivadas(list) {
-      document.getElementById('btnToggleArchived').textContent = `Arquivadas (${list.length})`;
-      const box = document.getElementById('archivedList');
-      box.innerHTML = !list.length
-        ? '<p class="item-sub">Nenhuma carteira arquivada.</p>'
-        : list.map((c) => `
-            <div class="list-item">
-              <div>
-                <div class="item-title">${esc(c.nome)} <span class="badge b-free">${esc(c.instituicao)}</span></div>
-                <div class="item-sub">${esc(c.tipo)} · Saldo inicial: ${fmtMoney(c.saldo_inicial)}</div>
-              </div>
-              <div class="actions-row">
-                <button class="btn-info" onclick="openEditWallet('${c.id}', true)">Editar</button>
-                <button class="btn-ok" onclick="restaurarCarteira('${c.id}')">Restaurar</button>
-              </div>
-            </div>`).join('');
-    }
-
-    document.getElementById('btnToggleArchived').addEventListener('click', () => {
-      document.getElementById('archivedCard').classList.toggle('hidden');
-    });
-
-    window.restaurarCarteira = async (id) => {
-      await db.from('carteiras').update({ ativa: true }).eq('id', id);
-      initSession();
-    };
-
-    window.openEditWallet = (id, isArchived = false) => {
-      const c = (isArchived ? arquivadasCache : carteirasCache).find((x) => x.id === id);
-      if (!c) return;
-      document.getElementById('ewId').value = c.id;
-      document.getElementById('ewInst').value = c.instituicao || '';
-      document.getElementById('ewNome').value = c.nome || '';
-      document.getElementById('ewTitular').value = c.titular_id || '';
-      document.getElementById('ewLiq').value = c.liquidez || 'IMEDIATA';
-      document.getElementById('ewCor').value = safeColor(c.cor_card, '#334155');
-      document.getElementById('ewOrdem').value = c.ordem_exibicao ?? 10;
-      document.getElementById('ewSaldo').value = Number(c.saldo_inicial || 0);
-
-      const isCred = c.tipo === 'CREDITO';
-      const isInv = ['RESERVA', 'INVESTIMENTO'].includes(c.tipo);
-      document.getElementById('ewCredWrap').classList.toggle('hidden', !isCred);
-      document.getElementById('ewInvWrap').classList.toggle('hidden', !isInv);
-
-      document.getElementById('ewLimite').value = c.limite_credito ?? '';
-      document.getElementById('ewFech').value = c.dia_fechamento ?? '';
-      document.getElementById('ewVenc').value = c.dia_vencimento ?? '';
-      document.getElementById('ewIndex').value = c.indexador || '';
-      document.getElementById('ewTaxa').value = c.taxa_contratada ?? '';
-      document.getElementById('ewTeto').value = c.teto_promocional ?? '';
-      document.getElementById('ewVencTaxa').value = (c.data_vencimento_ativo || '').slice(0, 10);
-      document.getElementById('ewTaxaPos').value = c.taxa_pos_promocao ?? '';
-      document.getElementById('ewLiqDias').value = c.liquidez_dias ?? 0;
-
-      document.getElementById('ewMsg').textContent = '';
-      document.getElementById('editWalletModal').classList.remove('hidden');
-    };
-
-    document.getElementById('editWalletForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const id = document.getElementById('ewId').value;
-      const isCred = !document.getElementById('ewCredWrap').classList.contains('hidden');
-      const isInv = !document.getElementById('ewInvWrap').classList.contains('hidden');
-
-      const payload = {
-        instituicao: document.getElementById('ewInst').value.trim(),
-        nome: document.getElementById('ewNome').value.trim(),
-        titular_id: document.getElementById('ewTitular').value || null,
-        liquidez: document.getElementById('ewLiq').value,
-        cor_card: document.getElementById('ewCor').value,
-        ordem_exibicao: parseInt(document.getElementById('ewOrdem').value || '10', 10),
-        saldo_inicial: parseFloat(document.getElementById('ewSaldo').value || '0')
-      };
-      if (isCred) {
-        payload.limite_credito = document.getElementById('ewLimite').value ? parseFloat(document.getElementById('ewLimite').value) : null;
-        payload.dia_fechamento = document.getElementById('ewFech').value ? parseInt(document.getElementById('ewFech').value, 10) : null;
-        payload.dia_vencimento = document.getElementById('ewVenc').value ? parseInt(document.getElementById('ewVenc').value, 10) : null;
-      }
-      if (isInv) {
-        payload.indexador = document.getElementById('ewIndex').value || null;
-        payload.taxa_contratada = document.getElementById('ewTaxa').value ? parseFloat(document.getElementById('ewTaxa').value) : null;
-        payload.teto_promocional = document.getElementById('ewTeto').value ? parseFloat(document.getElementById('ewTeto').value) : null;
-        payload.data_vencimento_ativo = document.getElementById('ewVencTaxa').value || null;
-        payload.taxa_pos_promocao = document.getElementById('ewTaxaPos').value ? parseFloat(document.getElementById('ewTaxaPos').value) : null;
-        payload.liquidez_dias = parseInt(document.getElementById('ewLiqDias').value || '0', 10);
-      }
-
-      const { error } = await db.from('carteiras').update(payload).eq('id', id);
-      if (error) showMsg('ewMsg', `Erro: ${error.message}`, false);
-      else { closeModal('editWalletModal'); initSession(); }
-    });
-
-    window.conciliarSaldo = async (id) => {
-      if (!currentProfile) return alert('Vincule seu usuário em public.usuarios primeiro.');
-      const c = carteirasCache.find((x) => x.id === id);
-      if (!c) return;
-      const raw = prompt(
-        `Saldo líquido atual no app (${c.instituicao} — ${c.nome})?\nSaldo no J.A.R.V.I.S.: ${brl.format(c.saldo_disponivel)}`,
-        Number(c.saldo_disponivel || 0).toFixed(2).replace('.', ',')
-      );
-      if (raw === null) return;
-      const real = parseMoney(raw);
-      if (isNaN(real) || real < 0) return alert('Valor inválido.');
-
-      const { data: diff, error } = await db.rpc('conciliar_saldo_carteira', {
-        p_usuario_id: currentProfile.id,
-        p_carteira_id: id,
-        p_saldo_real: real,
-        p_data: todayISO()
-      });
-      if (error) alert(`Erro na conciliação: ${error.message}`);
-      else {
-        const d = Number(diff || 0);
-        alert(d === 0 ? 'Saldo já estava 100% batido!'
-          : d > 0 ? `Rendimento líquido registrado: +${brl.format(d)}`
-          : `Ajuste registrado: ${brl.format(d)}`);
-        initSession();
-      }
-    };
-
-    window.arquivarCarteira = async (id) => {
-      if (!confirm('Arquivar esta carteira? Você poderá vê-la e restaurá-la em "Arquivadas".')) return;
-      await db.from('carteiras').update({ ativa: false }).eq('id', id);
-      initSession();
-    };
-
-    // === FORMULÁRIO DE LANÇAMENTO & LEITOR IA ===
-    function toggleLancFields() {
-      const tipo = document.getElementById('lTipo').value;
-      const sel = document.getElementById('lCarteira');
-      const tipoCart = sel.options[sel.selectedIndex]?.dataset?.tipo;
-      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA', 'RESGATE'].includes(tipo);
-      document.getElementById('destinoWrap').classList.toggle('hidden', !usaDestino);
-      document.getElementById('parcelasWrap').classList.toggle('hidden', !(tipo === 'DESPESA' && tipoCart === 'CREDITO'));
-    }
-    document.getElementById('lTipo').addEventListener('change', toggleLancFields);
-    document.getElementById('lCarteira').addEventListener('change', toggleLancFields);
-
-    function fileToPayload(file) {
-      return new Promise((resolve, reject) => {
-        if (file.type === 'application/pdf') {
-          if (file.size > 4 * 1024 * 1024) return reject(new Error('PDF acima de 4 MB.'));
-          const reader = new FileReader();
-          reader.onload = () => resolve({ base64: String(reader.result).split(',')[1], mime: 'application/pdf' });
-          reader.onerror = () => reject(new Error('Falha ao ler PDF.'));
-          reader.readAsDataURL(file);
-          return;
-        }
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        img.onload = () => {
-          const maxDim = 1400;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            const ratio = Math.min(maxDim / width, maxDim / height);
-            width = Math.round(width * ratio);
-            height = Math.round(height * ratio);
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-          URL.revokeObjectURL(url);
-          resolve({ base64: canvas.toDataURL('image/jpeg', 0.82).split(',')[1], mime: 'image/jpeg' });
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Imagem inválida.')); };
-        img.src = url;
-      });
-    }
-
-    document.getElementById('btnLerComp').addEventListener('click', async () => {
-      const file = document.getElementById('compFile').files?.[0];
-      if (!file) return showMsg('compMsg', 'Selecione uma imagem ou PDF primeiro.', false);
-      const btn = document.getElementById('btnLerComp');
-      btn.disabled = true;
-      btn.textContent = 'Lendo comprovante...';
-      showMsg('compMsg', 'Enviando para o cérebro do J.A.R.V.I.S....', true);
-      try {
-        const { base64, mime } = await fileToPayload(file);
-        const res = await callJarvisBrain({ acao: 'ler_comprovante', arquivo_base64: base64, mime_type: mime });
-        const ex = res.extraido || {};
-        if (ex.carteira_id) document.getElementById('lCarteira').value = ex.carteira_id;
-        if (ex.tipo) document.getElementById('lTipo').value = ex.tipo;
-        if (ex.valor) document.getElementById('lValor').value = Number(ex.valor).toFixed(2);
-        if (ex.data_compra) document.getElementById('lData').value = ex.data_compra;
-        if (ex.categoria) document.getElementById('lCategoria').value = ex.categoria;
-        if (ex.descricao) document.getElementById('lDesc').value = ex.descricao;
-        if (ex.total_parcelas) document.getElementById('lParcelas').value = ex.total_parcelas;
-        toggleLancFields();
-
-        if (ex.modo_leitura === 'SALDO_ATUAL' && typeof ex.diferenca_calculada === 'number') {
-          const d = ex.diferenca_calculada;
-          const infoSaldo = `Print de saldo (${ex.banco_detectado || ex.carteira_nome || 'carteira'}): Banco ${brl.format(ex.saldo_visivel)} vs. Sistema ${brl.format(ex.saldo_sistema)} (dif.: ${d >= 0 ? '+' : ''}${brl.format(d)}).`;
-          showMsg('compMsg', d === 0 ? `${infoSaldo} Saldo já está 100% batido!` : `${infoSaldo} Só confirme se não houver despesas sem lançar neste período.`, true);
-        } else {
-          showMsg('compMsg', `Comprovante lido${ex.banco_detectado ? ' (' + ex.banco_detectado + ')' : ''}! Revise abaixo e clique em Registrar.${ex.observacao ? ' Nota: ' + ex.observacao : ''}`, true);
-        }
-      } catch (err) {
-        showMsg('compMsg', `Erro na leitura: ${err.message}`, false);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Ler Comprovante com IA';
-      }
-    });
-
-    document.getElementById('lancamentoForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentProfile) return showMsg('lMsg', 'Vincule seu usuário em public.usuarios primeiro.', false);
-      const tipo = document.getElementById('lTipo').value;
-      const usaDestino = ['PAGAMENTO_FATURA', 'APORTE_RESERVA', 'APORTE_INVESTIMENTO', 'TRANSFERENCIA', 'RESGATE'].includes(tipo);
-      const parcelas = document.getElementById('parcelasWrap').classList.contains('hidden') ? 1 : parseInt(document.getElementById('lParcelas').value || '1', 10);
-
-      const { error } = await db.rpc('registrar_lancamento', {
-        p_usuario_id: currentProfile.id,
-        p_carteira_id: document.getElementById('lCarteira').value,
-        p_tipo: tipo,
-        p_categoria: document.getElementById('lCategoria').value.trim(),
-        p_descricao: document.getElementById('lDesc').value.trim() || null,
-        p_valor_total: parseFloat(document.getElementById('lValor').value),
-        p_data_compra: document.getElementById('lData').value,
-        p_total_parcelas: parcelas,
-        p_planejado: document.getElementById('lPlanejado').checked,
-        p_carteira_destino_id: usaDestino ? document.getElementById('lDestino').value : null,
-        p_hash_base: null
-      });
-      if (error) showMsg('lMsg', `Erro: ${error.message}`, false);
-      else {
-        showMsg('lMsg', 'Lançamento gravado com sucesso!');
-        document.getElementById('lValor').value = '';
-        document.getElementById('lDesc').value = '';
-        document.getElementById('lParcelas').value = '1';
-        document.getElementById('compFile').value = '';
-        initSession();
-      }
-    });
-
-    // === SUBMIT: NOVA CARTEIRA, FIXO E META ===
-    document.getElementById('cTipo').addEventListener('change', (e) => {
-      const t = e.target.value;
-      document.getElementById('creditoFields').classList.toggle('hidden', t !== 'CREDITO');
-      document.getElementById('investFields').classList.toggle('hidden', !['RESERVA', 'INVESTIMENTO'].includes(t));
-    });
-    document.getElementById('carteiraForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const tipo = document.getElementById('cTipo').value;
-      const isInv = ['RESERVA', 'INVESTIMENTO'].includes(tipo);
-      const payload = {
-        instituicao: document.getElementById('cInst').value.trim(),
-        nome: document.getElementById('cNome').value.trim(),
-        tipo,
-        titular_id: document.getElementById('cTitular').value || null,
-        cor_card: document.getElementById('cCor').value || '#334155',
-        liquidez: document.getElementById('cLiq').value,
-        saldo_inicial: parseFloat(document.getElementById('cSaldo').value || '0'),
-        ordem_exibicao: parseInt(document.getElementById('cOrdem').value || '10', 10),
-        limite_credito: tipo === 'CREDITO' ? parseFloat(document.getElementById('cLimite').value || '0') : null,
-        dia_fechamento: tipo === 'CREDITO' ? parseInt(document.getElementById('cFech').value || '1', 10) : null,
-        dia_vencimento: tipo === 'CREDITO' ? parseInt(document.getElementById('cVenc').value || '10', 10) : null,
-        indexador: isInv ? (document.getElementById('cIndex').value || null) : null,
-        taxa_contratada: isInv && document.getElementById('cTaxa').value ? parseFloat(document.getElementById('cTaxa').value) : null,
-        teto_promocional: isInv && document.getElementById('cTeto').value ? parseFloat(document.getElementById('cTeto').value) : null,
-        data_vencimento_ativo: isInv && document.getElementById('cVencTaxa').value ? document.getElementById('cVencTaxa').value : null,
-        taxa_pos_promocao: isInv && document.getElementById('cTaxaPos').value ? parseFloat(document.getElementById('cTaxaPos').value) : null,
-        liquidez_dias: isInv ? parseInt(document.getElementById('cLiqDias').value || '0', 10) : 0
-      };
-      const { error } = await db.from('carteiras').insert(payload);
-      if (error) showMsg('cMsg', `Erro: ${error.message}`, false);
-      else {
-        showMsg('cMsg', 'Carteira cadastrada!');
-        e.target.reset();
-        document.getElementById('creditoFields').classList.add('hidden');
-        document.getElementById('investFields').classList.add('hidden');
-        initSession();
-      }
-    });
-
-    document.getElementById('fixoForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const { error } = await db.from('compromissos_fixos').insert({
-        titulo: document.getElementById('fTitulo').value.trim(),
-        categoria: document.getElementById('fCat').value.trim(),
-        valor_estimado: parseFloat(document.getElementById('fValor').value),
-        valor_exato: document.getElementById('fExato').checked,
-        dia_vencimento: parseInt(document.getElementById('fDia').value, 10),
-        forma_pagamento: document.getElementById('fForma').value,
-        carteira_padrao_id: document.getElementById('fCarteira').value || null,
-        responsavel_id: document.getElementById('fResp').value || null,
-        dias_antecedencia_alerta: parseInt(document.getElementById('fAntec').value || '3', 10)
-      });
-      if (error) showMsg('fMsg', `Erro: ${error.message}`, false);
-      else { showMsg('fMsg', 'Custo fixo adicionado ao Radar!'); e.target.reset(); initSession(); }
-    });
-
-    document.getElementById('metaForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const { error } = await db.from('metas').insert({
-        tipo: 'TETO_MENSAL',
-        categoria: document.getElementById('mCat').value.trim(),
-        valor_alvo: parseFloat(document.getElementById('mAlvo').value),
-        uso_livre_sem_culpa: document.getElementById('mLivre').checked
-      });
-      if (error) showMsg('mMsg', `Erro: ${error.message}`, false);
-      else { showMsg('mMsg', 'Teto mensal salvo!'); e.target.reset(); initSession(); }
-    });
-
-    // === FIM DA PARTE 2 — A PARTE 3 (CONSELHO, GOVERNANÇA, PALETAS E FECHAMENTO) ENTRA ABAIXO ===
-
-    // === HUB DO CONSELHO, ATMOSFERA DINÂMICA & CHAT MULTIAGENTE ===
-    function getAgentMeta(slug) {
-      if (slug === 'conselho') {
-        return {
-          slug: 'conselho',
-          nome: 'Conselho Completo',
-          acronimo: 'Deliberação Integrada dos 4 Agentes sob sua Soberania',
-          dominio: 'Decisões estratégicas com pareceres individuais, teste de estresse e voto humano',
-          visual_config: { cor_primaria: '#d4af37', cor_glow: '#38bdf8', animacao: 'council_prism', avatar_2d_url: '' }
-        };
-      }
-      return agentesCache.find((a) => a.slug === slug)
-        || AGENT_FALLBACKS.find((a) => a.slug === slug)
-        || AGENT_FALLBACKS[0];
-    }
-
-   const chatMsgStore = new Map();
-    let chatMsgSeq = 0;
-    let pendingEditAuditId = null;
-
-    function registerChatMsg(meta) {
-      const mid = `m_${++chatMsgSeq}`;
-      chatMsgStore.set(mid, meta);
-      return mid;
-    }
-
-    function formatCouncilPlainText(c = {}) {
-      const parts = ['⚖️ DELIBERAÇÃO DO CONSELHO'];
-      if (c.parecer_jarvis) parts.push(`\n[J.A.R.V.I.S.]\n${c.parecer_jarvis}`);
-      if (c.parecer_ratchet) parts.push(`\n[R.A.T.C.H.E.T.]\n${c.parecer_ratchet}`);
-      if (c.parecer_alfred) parts.push(`\n[A.L.F.R.E.D.]\n${c.parecer_alfred}`);
-      if (c.athena_autorizou_poseidon && c.ataque_poseidon) parts.push(`\n[P.O.S.E.I.D.O.N.]\n${c.ataque_poseidon}`);
-      if (c.parecer_athena) parts.push(`\n[A.T.H.E.N.A.]\n${c.parecer_athena}`);
-      if (c.sintese_final) parts.push(`\n[SÍNTESE FINAL]\n${c.sintese_final}`);
-      return parts.join('\n');
-    }
-
-    async function copyToClipboard(text, btnEl) {
-      let ok = false;
-      try {
-        if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(text);
-          ok = true;
-        }
-      } catch {}
-      if (!ok) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        try { ok = document.execCommand('copy'); } catch {}
-        ta.remove();
-      }
-      if (btnEl && ok) {
-        const orig = btnEl.textContent;
-        btnEl.textContent = '✓ Copiado';
-        setTimeout(() => { btnEl.textContent = orig; }, 1400);
-      }
-    }
-
-    function buildMsgActionsEl(meta) {
-      const mid = registerChatMsg(meta);
-      const bar = document.createElement('div');
-      bar.className = 'msg-actions';
-      if (meta.role === 'user') {
-        bar.innerHTML = `
-          <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)" title="Copiar mensagem">📋 Copiar</button>
-          <button type="button" class="msg-act-btn" onclick="editChatMsg('${mid}')" title="Editar e reenviar do zero">✎ Editar</button>`;
-      } else {
-        bar.innerHTML = `
-          <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)" title="Copiar resposta">📋 Copiar</button>
-          <button type="button" class="msg-act-btn" onclick="shareChatMsg('${mid}', this)" title="Compartilhar">↗ Compartilhar</button>
-          ${meta.userText ? `<button type="button" class="msg-act-btn" onclick="retryChatMsg('${mid}')" title="Apagar e gerar novamente">↻ Tentar novamente</button>` : ''}`;
-      }
-      return bar;
-    }
-
-    window.copyChatMsg = async (mid, btnEl) => {
-      const item = chatMsgStore.get(mid);
-      if (item) await copyToClipboard(item.text || '', btnEl);
-    };
-
-    window.shareChatMsg = async (mid, btnEl) => {
-      const item = chatMsgStore.get(mid);
-      if (!item) return;
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: getAgentMeta(activeAgent).nome, text: item.text || '' });
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-        }
-      }
-      await copyToClipboard(item.text || '', btnEl);
-    };
-
-    window.retryChatMsg = async (mid) => {
-      const item = chatMsgStore.get(mid);
-      if (!item || !item.userText) return;
-      if (document.getElementById('btnChatSend')?.disabled) return;
-      if (item.auditId) {
-        const { error } = await db.from('auditoria_conselho').delete().eq('id', item.auditId);
-        if (error) return alert(`Erro ao apagar resposta anterior: ${error.message}`);
-        auditoriaCache = auditoriaCache.filter((r) => r.id !== item.auditId);
-        renderAuditoriaList();
-        renderStageSessions();
-      }
-      loadChatSessionHistory();
-      await sendChatMessage(item.userText);
-    };
-
-    window.editChatMsg = (mid) => {
-      const item = chatMsgStore.get(mid);
-      if (!item) return;
-      pendingEditAuditId = item.auditId || null;
-      const input = document.getElementById('chatInput');
-      input.value = item.userText || item.text || '';
-      document.getElementById('editMsgBanner')?.classList.remove('hidden');
-      input.focus();
-      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    };
-
-    function clearEditState() {
-      pendingEditAuditId = null;
-      document.getElementById('editMsgBanner')?.classList.add('hidden');
-    }
-
-    window.cancelEditChatMsg = () => {
-      clearEditState();
-      document.getElementById('chatInput').value = '';
-    };
-
-    function renderAgentHub() {
-      const perms = getMyPerms();
-      const box = document.getElementById('agentSelector');
-      if (!box) return;
-
-      const list = (agentesCache.length ? agentesCache : AGENT_FALLBACKS)
-        .filter((a) => perms[a.slug] !== false);
-
-      const rankLabel = { 1: 'Presidência', 2: '2º Patrimônio', 3: '3º Saúde', 4: '4º Técnico/Seg.', 5: 'Sob Tutela' };
-      const rankBadge = { 1: 'b-warn', 2: 'b-ok', 3: 'b-free', 4: 'b-free', 5: 'b-danger' };
-
-      let html = list.map((a) => {
-        const vc = a.visual_config || {};
-        const prim = safeColor(vc.cor_primaria, '#0ea5e9');
-        const glow = safeColor(vc.cor_glow, '#38bdf8');
-        const isAct = activeAgent === a.slug;
-        const isTopFull = a.slug === 'athena';
-        const bCls = rankBadge[a.nivel_desempate] || 'b-free';
-        const bTxt = rankLabel[a.nivel_desempate] || 'Ativo';
-        const bgStyle = isTopFull ? `;background:${tintBg(prim, 0.16)}` : '';
-        return `
-          <button type="button" class="agent-pill ${isTopFull ? 'agent-pill-full' : ''} ${isAct ? 'active' : ''}"
-            style="border-left-color:${prim};--pill-color:${prim};--pill-glow:${glow}${bgStyle}"
-            onclick="selectAgent('${esc(a.slug)}')">
-            <strong>${esc(a.nome)} <span class="badge ${bCls}">${bTxt}</span></strong>
-            <span>${esc(a.dominio)}</span>
-          </button>`;
-      }).join('');
-
-      if (perms.athena !== false) {
-        const isCons = activeAgent === 'conselho';
-        html += `
-          <button type="button" class="agent-pill agent-pill-full ${isCons ? 'active' : ''}"
-            style="border-left-color:#d4af37;--pill-color:#d4af37;--pill-glow:#38bdf8"
-            onclick="selectAgent('conselho')">
-            <strong>⚖️ Convocar Conselho Completo <span class="badge b-warn">5 IAs + Seu Voto</span></strong>
-            <span>Pareceres separados de J.A.R.V.I.S., R.A.T.C.H.E.T., A.L.F.R.E.D., P.O.S.E.I.D.O.N. (sob tutela) e síntese/desempate de A.T.H.E.N.A. com trilha de auditoria.</span>
-          </button>`;
-      }
-
-      box.innerHTML = html;
-
-      const meta = getAgentMeta(activeAgent);
-      const vc = meta.visual_config || {};
-      const prim = safeColor(vc.cor_primaria, '#0ea5e9');
-      const glow = safeColor(vc.cor_glow, '#38bdf8');
-      const anim = vc.animacao || 'pulse_ring';
-
-      document.documentElement.style.setProperty('--agent-primary', prim);
-      document.documentElement.style.setProperty('--agent-glow', glow);
-
-      const stage = document.getElementById('iaStageCard');
-      if (stage) stage.className = `card ia-stage anim-${anim}`;
-
-      const av = document.getElementById('stageAvatar');
-      if (av) {
-        if (vc.avatar_2d_url && /^https?:\/\//i.test(vc.avatar_2d_url)) {
-          av.innerHTML = `<img src="${esc(vc.avatar_2d_url)}" alt="${esc(meta.nome)}" />`;
-        } else {
-          av.textContent = activeAgent === 'conselho' ? '⚖️' : (meta.nome || 'I').charAt(0).toUpperCase();
-        }
-      }
-
-      document.getElementById('stageTitle').textContent = meta.nome || activeAgent.toUpperCase();
-      document.getElementById('stageSubtitle').textContent = meta.dominio || '';
-      document.getElementById('agentStatusNote').textContent = meta.acronimo
-        ? `${meta.nome} — ${meta.acronimo}.`
-        : '';
-
-      const chips = AGENT_CHIPS[activeAgent] || [];
-      document.getElementById('stageChips').innerHTML = chips
-        .map((c, idx) => `<button type="button" class="chip" onclick="runAgentChip(${idx})">${esc(c.label)}</button>`)
-        .join('');
-
-      document.getElementById('chatInput').placeholder = AGENT_PLACEHOLDERS[activeAgent] || 'Digite sua mensagem...';
-      document.getElementById('btnChatSend').textContent = activeAgent === 'conselho'
-        ? 'Convocar Conselho Completo'
-        : `Enviar para ${meta.nome}`;
-
-      document.getElementById('poseidonForceWrap').classList.toggle('hidden', activeAgent !== 'conselho');
-      document.getElementById('analiticoWrap')?.classList.toggle('hidden', !['athena', 'ratchet'].includes(activeAgent));
-      document.getElementById('chatBuscaWrap').classList.toggle('hidden', activeAgent === 'conselho');
-
-      const radarCard = document.getElementById('radarGlobalCard');
-      if (radarCard) radarCard.classList.toggle('hidden', activeAgent !== 'jarvis' || perms.jarvis === false);
-
-      renderStageSessions();
-    }
-
-    function closeStageMenu() {
-      document.getElementById('stageMenuPanel')?.classList.add('hidden');
-      document.getElementById('btnStageMenu')?.classList.remove('open');
-    }
-
-    function renderStageSessions() {
-      const box = document.getElementById('stageSessionsList');
-      if (!box) return;
-      const currentTag = getSessionTag(activeAgent);
-      const grouped = new Map();
-
-      auditoriaCache
-        .filter((r) => r.agente_principal === activeAgent)
-        .forEach((r) => {
-          const tag = r.sessao_tag || 'padrao';
-          if (!grouped.has(tag)) grouped.set(tag, []);
-          grouped.get(tag).push(r);
-        });
-
-      if (!grouped.size) {
-        box.innerHTML = '<div class="item-sub" style="margin:0">Nenhuma conversa salva ainda com este agente.</div>';
-        return;
-      }
-
-      const sessions = Array.from(grouped.entries()).map(([tag, rows]) => {
-        const firstMsg = String(rows[rows.length - 1]?.mensagem_usuario || 'Conversa sem título')
-          .replace(/^\s*\[(?:analitico|analítico|ciencia|ciência)\]\s*/i, '')
-          .replace(/\s+/g, ' ')
-          .trim();
-        const title = firstMsg.length > 46 ? firstMsg.slice(0, 46) + '…' : firstMsg;
-        return { tag, title, lastDate: rows[0]?.criado_em, count: rows.length };
-      });
-
-      box.innerHTML = sessions.map((s) => `
-        <button type="button" class="session-item ${s.tag === currentTag ? 'active' : ''}" onclick="selectSessionTag('${esc(s.tag)}')">
-          <span class="session-title">${esc(s.title)}</span>
-          <span class="session-meta">${s.count}x · ${brDateTime(s.lastDate)}</span>
-        </button>`).join('');
-    }
-
-    document.getElementById('btnStageMenu').addEventListener('click', () => {
-      const panel = document.getElementById('stageMenuPanel');
-      const btn = document.getElementById('btnStageMenu');
-      if (!panel) return;
-      const willOpen = panel.classList.contains('hidden');
-      panel.classList.toggle('hidden', !willOpen);
-      btn?.classList.toggle('open', willOpen);
-      if (willOpen) renderStageSessions();
-    });
-
-    window.selectSessionTag = (tag) => {
-      clearEditState();
-      localStorage.setItem(`jarvis_sess_${activeAgent}`, tag);
-      loadChatSessionHistory();
-      renderStageSessions();
-      closeStageMenu();
-    };
-
-    window.selectAgent = (slug) => {
-      clearEditState();
-      activeAgent = slug;
-      localStorage.setItem('jarvis_active_agent', slug);
-      closeStageMenu();
-      renderAgentHub();
-      loadChatSessionHistory();
-    };
-
-    window.runAgentChip = (idx) => {
-      const chip = (AGENT_CHIPS[activeAgent] || [])[idx];
-      closeStageMenu();
-      if (chip) sendChatMessage(chip.msg);
-    };
-
-    document.getElementById('btnNewSession').addEventListener('click', () => {
-      clearEditState();
-      rotateSessionTag(activeAgent);
-      loadChatSessionHistory();
-      renderStageSessions();
-      closeStageMenu();
-    });
-
-    function appendChat(role, html, actionMeta = null) {
-      const box = document.getElementById('chatHistory');
-      const wrap = document.createElement('div');
-      wrap.className = `msg-wrap ${role}`;
-      const bubble = document.createElement('div');
-      bubble.className = `bubble ${role}`;
-      bubble.innerHTML = html;
-      wrap.appendChild(bubble);
-      if (actionMeta) wrap.appendChild(buildMsgActionsEl(actionMeta));
-      box.appendChild(wrap);
-      box.scrollTop = box.scrollHeight;
-      return { wrap, bubble };
-    }
-
-    function buildCouncilHtml(conselho, auditoriaId, decisaoAtual = 'PENDENTE', notaAtual = '') {
-      const c = conselho || {};
-      const statusBadge = {
-        PENDENTE: ['b-warn', 'Aguardando seu voto'],
-        APROVADA: ['b-ok', 'Aprovada por você'],
-        REJEITADA: ['b-danger', 'Rejeitada por você'],
-        MODIFICADA: ['b-free', 'Modificada por você']
-      }[decisaoAtual] || ['b-warn', decisaoAtual];
-
-      const empTxt = c.houve_empate
-        ? `<span class="badge b-warn">Desempate: ${esc(c.desempate_por || 'A.T.H.E.N.A.')}</span>`
-        : '';
-
-      const poseidonBlock = c.athena_autorizou_poseidon && c.ataque_poseidon
-        ? `
-          <div class="opinion-box" style="border-left-color:#ef4444">
-            <div class="opinion-label" style="color:#ef4444">
-              <span>🔱 P.O.S.E.I.D.O.N. (Autorizado por A.T.H.E.N.A.)</span>
-              <span class="badge b-danger">Teste de Estresse</span>
-            </div>
-            <div>${formatAiText(c.ataque_poseidon)}</div>
-          </div>`
-        : `
-          <div class="opinion-box" style="border-left-color:#64748b">
-            <div class="opinion-label" style="color:var(--muted)">
-              <span>🔱 P.O.S.E.I.D.O.N. Retido</span>
-            </div>
-            <div class="item-sub" style="margin:0">${formatAiText(c.motivo_poseidon || 'A.T.H.E.N.A. não julgou necessário acionar atrito adversarial neste caso.')}</div>
-          </div>`;
-
-      const voteControls = auditoriaId
-        ? `
-          <div class="vote-bar" data-audit-vote="${esc(auditoriaId)}">
-            <button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','APROVADA')">✓ Aprovar</button>
-            <button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','MODIFICADA')">✎ Modificar</button>
-            <button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','REJEITADA')">✕ Rejeitar</button>
-          </div>`
-        : '';
-
-      return `
-        <div class="council-card">
-          <div class="council-head">
-            <strong>⚖️ Deliberação do Conselho</strong>
-            <div class="actions-row">
-              ${empTxt}
-              <span class="badge ${statusBadge[0]}" data-audit-badge="${esc(auditoriaId || '')}">${statusBadge[1]}</span>
-            </div>
-          </div>
-
-          <div class="opinion-box" style="border-left-color:#10b981">
-            <div class="opinion-label" style="color:#10b981"><span>J.A.R.V.I.S. · Material & Caixa</span></div>
-            <div>${formatAiText(c.parecer_jarvis || 'Sem parecer.')}</div>
-          </div>
-
-          <div class="opinion-box" style="border-left-color:#06b6d4">
-            <div class="opinion-label" style="color:#06b6d4"><span>🩺 R.A.T.C.H.E.T. · Saúde & Bem-Estar</span></div>
-            <div>${formatAiText(c.parecer_ratchet || 'Sem impacto clínico relevante.')}</div>
-          </div>
-
-          <div class="opinion-box" style="border-left-color:#cbd5e1">
-            <div class="opinion-label" style="color:#cbd5e1"><span>A.L.F.R.E.D. · Técnico & Segurança</span></div>
-            <div>${formatAiText(c.parecer_alfred || 'Sem parecer.')}</div>
-          </div>
-
-          ${poseidonBlock}
-
-          <div class="opinion-box" style="border-left-color:#2563eb">
-            <div class="opinion-label" style="color:#60a5fa"><span>🦉 A.T.H.E.N.A. · Presidência & Contramedida</span></div>
-            <div>${formatAiText(c.parecer_athena || 'Sem parecer.')}</div>
-          </div>
-
-          <div class="synthesis-box">
-            <div class="opinion-label" style="color:#d4af37"><span>Síntese Final para Decisão Soberana</span></div>
-            <div>${formatAiText(c.sintese_final || '')}</div>
-            ${c.pergunta_consentimento ? `<div class="item-sub" style="margin-top:6px;color:var(--text)"><strong>${formatAiText(c.pergunta_consentimento)}</strong></div>` : ''}
-            ${notaAtual ? `<div class="item-sub" style="margin-top:6px"><em>Sua nota:</em> ${esc(notaAtual)}</div>` : ''}
-            ${voteControls}
-          </div>
-        </div>`;
-    }
-
-    window.registrarDecisaoHumana = async (auditId, decisao) => {
-      let nota = null;
-      if (decisao === 'MODIFICADA' || decisao === 'REJEITADA') {
-        const resPrompt = prompt(`Deseja registrar o motivo/ajuste da decisão (${decisao})? (opcional)`, '');
-        if (resPrompt === null) return;
-        nota = resPrompt.trim() || null;
-      }
-      const { error } = await db
-        .from('auditoria_conselho')
-        .update({ decisao_humana: decisao, nota_humana: nota, decidido_em: new Date().toISOString() })
-        .eq('id', auditId);
-
-      if (error) return alert(`Erro ao registrar decisão: ${error.message}`);
-
-      const row = auditoriaCache.find((a) => a.id === auditId);
-      if (row) {
-        row.decisao_humana = decisao;
-        row.nota_humana = nota;
-        row.decidido_em = new Date().toISOString();
-      }
-      loadChatSessionHistory();
-      renderAuditoriaList();
-    };
-
-    function loadChatSessionHistory() {
-      const box = document.getElementById('chatHistory');
-      if (!box) return;
-      chatMsgStore.clear();
-      const sessTag = getSessionTag(activeAgent);
-      const rows = auditoriaCache
-        .filter((r) => r.agente_principal === activeAgent && r.sessao_tag === sessTag)
-        .slice(0, 12)
-        .reverse();
-
-      box.innerHTML = '';
-      if (!rows.length) {
-        const meta = getAgentMeta(activeAgent);
-        const saudacao = activeAgent === 'conselho'
-          ? 'Conselho pronto para deliberação. Apresente o dilema ou decisão para receber os pareceres estruturados e exercer seu voto soberano.'
-          : `${meta.nome} conectado(a) na sessão atual. Código de Conduta ativo e memória contínua pronta.`;
-        appendChat('ai', esc(saudacao));
-        return;
-      }
-
-      rows.forEach((r) => {
-        const uText = String(r.mensagem_usuario || '');
-        appendChat('user', esc(uText), { role: 'user', auditId: r.id, text: uText, userText: uText });
-        if (r.modo === 'CONSELHO' && r.pareceres_json) {
-          appendChat(
-            'ai',
-            buildCouncilHtml(r.pareceres_json, r.id, r.decisao_humana, r.nota_humana || ''),
-            { role: 'ai', auditId: r.id, text: formatCouncilPlainText(r.pareceres_json), userText: uText }
-          );
-        } else {
-          const aiText = String(r.resposta_sintese || '');
-          appendChat(
-            'ai',
-            formatAiText(aiText),
-            { role: 'ai', auditId: r.id, text: aiText, userText: uText }
-          );
-        }
-      });
-    }
-
-    async function sendChatMessage(mensagem) {
-      const texto = String(mensagem || '').trim();
-      if (!texto) return;
-      const btn = document.getElementById('btnChatSend');
-      const sessTag = getSessionTag(activeAgent);
-
-      const userMsg = appendChat('user', esc(texto));
-      const isConselho = activeAgent === 'conselho';
-      const aiMsg = appendChat('ai', isConselho
-        ? '<em>Convocando os 5 agentes sob o Código de Conduta...</em>'
-        : `<em>Consultando ${esc(getAgentMeta(activeAgent).nome)}...</em>`);
-
-      btn.disabled = true;
-      try {
-        if (isConselho) {
-          const convocarPoseidon = document.getElementById('chatForcePoseidon').checked;
-          const res = await callJarvisBrain({
-            acao: 'conselho',
-            mensagem: texto,
-            sessao_tag: sessTag,
-            convocar_poseidon: convocarPoseidon
-          });
-          aiMsg.bubble.innerHTML = buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', '');
-          userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
-          aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: formatCouncilPlainText(res.conselho), userText: texto }));
-          auditoriaCache.unshift({
-            id: res.auditoria_id,
-            usuario_id: currentProfile?.id || null,
-            modo: 'CONSELHO',
-            agente_principal: 'conselho',
-            sessao_tag: sessTag,
-            mensagem_usuario: texto,
-            resposta_sintese: res.conselho?.sintese_final || '',
-            pareceres_json: res.conselho,
-            poseidon_acionado: Boolean(res.conselho?.athena_autorizou_poseidon),
-            desempate_por: res.conselho?.desempate_por || null,
-            decisao_humana: 'PENDENTE',
-            nota_humana: null,
-            modelo_utilizado: res.modelo_utilizado || '',
-            criado_em: new Date().toISOString()
-          });
-        } else {
-          const usarBusca = document.getElementById('chatBusca').checked;
-          const modoAnalitico = ['athena', 'ratchet'].includes(activeAgent) && document.getElementById('chatAnalitico')?.checked === true;
-          const res = await callJarvisBrain({
-            acao: 'consultar',
-            agente: activeAgent,
-            mensagem: texto,
-            sessao_tag: sessTag,
-            usar_busca: usarBusca,
-            modo_analitico: modoAnalitico
-          });
-          const aiText = res.resposta || 'Sem resposta.';
-          aiMsg.bubble.innerHTML = formatAiText(aiText) + renderSourcesHtml(res.fontes);
-          userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
-          aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: aiText, userText: texto }));
-          auditoriaCache.unshift({
-            id: res.auditoria_id,
-            usuario_id: currentProfile?.id || null,
-            modo: 'INDIVIDUAL',
-            agente_principal: activeAgent,
-            sessao_tag: sessTag,
-            mensagem_usuario: texto,
-            resposta_sintese: aiText,
-            pareceres_json: null,
-            poseidon_acionado: activeAgent === 'poseidon',
-            desempate_por: null,
-            decisao_humana: 'INFORMATIVO',
-            nota_humana: null,
-            modelo_utilizado: res.modelo_utilizado || '',
-            criado_em: new Date().toISOString()
-          });
-        }
-        renderAuditoriaList();
-        renderStageSessions();
-      } catch (err) {
-        aiMsg.bubble.innerHTML = `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`;
-        userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: null, text: texto, userText: texto }));
-        aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: null, text: err.message, userText: texto }));
-      } finally {
-        btn.disabled = false;
-        const box = document.getElementById('chatHistory');
-        box.scrollTop = box.scrollHeight;
-      }
-    }
-
-    window.quickAsk = (pergunta) => sendChatMessage(pergunta);
-    document.getElementById('chatForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const input = document.getElementById('chatInput');
-      const msg = input.value.trim();
-      if (!msg) return;
-      input.value = '';
-
-      if (pendingEditAuditId) {
-        const delId = pendingEditAuditId;
-        clearEditState();
-        await db.from('auditoria_conselho').delete().eq('id', delId);
-        auditoriaCache = auditoriaCache.filter((r) => r.id !== delId);
-        renderAuditoriaList();
-        renderStageSessions();
-        loadChatSessionHistory();
-      }
-      await sendChatMessage(msg);
-    });
-
-    // === RADAR GLOBAL DE OPORTUNIDADES ===
-    function renderPrioridades(list) {
-      const box = document.getElementById('prioList');
-      if (!box) return;
-      if (!list.length) {
-        box.innerHTML = '<p class="item-sub" style="margin:0">Use o formulário abaixo para varrer oportunidades (itens de <code>mapa_prioridades</code> também aparecem aqui).</p>';
-        return;
-      }
-      box.innerHTML = list.map((p) => `
-        <div class="list-item">
-          <div>
-            <div class="item-title">#${p.prioridade ?? '-'} ${esc(p.titulo || p.nome || p.item || 'Prioridade')} <span class="badge b-free">${esc(p.alcance || 'BRASIL')}</span></div>
-            <div class="item-sub">Status: ${esc(p.status || '-')} ${p.ultimo_estudo_em ? '· Último estudo: ' + brDate(p.ultimo_estudo_em) : ''}</div>
-          </div>
-          <button class="btn-ok" onclick="varrerPrioridade('${p.id}')">Varrer</button>
-        </div>`).join('');
-    }
-
-    window.varrerPrioridade = async (id) => {
-      const resBox = document.getElementById('radarResult');
-      resBox.innerHTML = '<div class="bubble ai"><em>Varrendo mercado e cruzando com seu caixa...</em></div>';
-      try {
-        const res = await callJarvisBrain({ acao: 'radar_oportunidade', prioridade_id: id });
-        resBox.innerHTML = `<div class="bubble ai">${formatAiText(res.resposta)}${renderSourcesHtml(res.fontes)}</div>`;
-      } catch (err) {
-        resBox.innerHTML = `<div class="msg msg-err">Erro no radar: ${esc(err.message)}</div>`;
-      }
-    };
-
-    document.getElementById('radarForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById('btnRadarRun');
-      const resBox = document.getElementById('radarResult');
-      const item = {
-        dominio: document.getElementById('rDominio').value,
-        alcance: document.getElementById('rAlcance').value,
-        titulo: document.getElementById('rTitulo').value.trim(),
-        alvo_ou_orcamento: document.getElementById('rAlvo').value.trim() || null,
-        premissas: document.getElementById('rPremissas').value.trim() || null
-      };
-      btn.disabled = true;
-      btn.textContent = 'Analisando...';
-      resBox.innerHTML = '<div class="bubble ai"><em>Cruzando indicadores do BCB com suas diretrizes...</em></div>';
-      try {
-        const res = await callJarvisBrain({ acao: 'radar_oportunidade', item });
-        resBox.innerHTML = `<div class="bubble ai">${formatAiText(res.resposta)}${renderSourcesHtml(res.fontes)}</div>`;
-      } catch (err) {
-        resBox.innerHTML = `<div class="msg msg-err">Erro no radar: ${esc(err.message)}</div>`;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Varrer Mercado Agora';
-      }
-    });
-
-    // === GOVERNANÇA: CÓDIGO DE CONDUTA, AGENTES BACK-END & AUDITORIA ===
-    function renderCodigoConduta() {
-      const box = document.getElementById('codigoCondutaList');
-      if (!box) return;
-      if (!codigoCondutaCache.length) {
-        box.innerHTML = '<p class="item-sub">Nenhuma cláusula cadastrada ainda.</p>';
-        return;
-      }
-      box.innerHTML = codigoCondutaCache.map((c) => `
-        <div class="list-item" style="align-items:flex-start;opacity:${c.ativa === false ? '0.55' : '1'}">
-          <div>
-            <div class="item-title">
-              #${c.ordem} ${esc(c.titulo)}
-              <span class="badge b-free">${esc(c.escopo)}</span>
-              ${c.petrea ? '<span class="badge b-warn">Pétrea</span>' : ''}
-              ${c.ativa === false ? '<span class="badge b-danger">Inativa</span>' : ''}
-            </div>
-            <div class="item-sub">${esc(c.clausula)}</div>
-          </div>
-          <div class="actions-row" style="flex-shrink:0">
-            <button type="button" class="btn-info" onclick="openEditClause('${c.id}')">Editar</button>
-            <button type="button" class="btn-danger" onclick="deleteClause('${c.id}', ${c.petrea ? 'true' : 'false'})">Excluir</button>
-          </div>
-        </div>`).join('');
-    }
-
-    document.getElementById('btnNewClause').addEventListener('click', () => {
-      const maxOrd = codigoCondutaCache.reduce((m, c) => Math.max(m, Number(c.ordem || 0)), 0);
-      document.getElementById('clauseModalTitle').textContent = 'Nova Cláusula do Código';
-      document.getElementById('clId').value = '';
-      document.getElementById('clOrdem').value = maxOrd + 1;
-      document.getElementById('clEscopo').value = 'GLOBAL';
-      document.getElementById('clTitulo').value = '';
-      document.getElementById('clTexto').value = '';
-      document.getElementById('clPetrea').checked = false;
-      document.getElementById('clAtiva').checked = true;
-      document.getElementById('clMsg').textContent = '';
-      document.getElementById('clauseModal').classList.remove('hidden');
-    });
-
-    window.openEditClause = (id) => {
-      const c = codigoCondutaCache.find((x) => x.id === id);
-      if (!c) return;
-      document.getElementById('clauseModalTitle').textContent = `Editar Cláusula #${c.ordem}`;
-      document.getElementById('clId').value = c.id;
-      document.getElementById('clOrdem').value = c.ordem;
-      document.getElementById('clEscopo').value = c.escopo || 'GLOBAL';
-      document.getElementById('clTitulo').value = c.titulo || '';
-      document.getElementById('clTexto').value = c.clausula || '';
-      document.getElementById('clPetrea').checked = Boolean(c.petrea);
-      document.getElementById('clAtiva').checked = c.ativa !== false;
-      document.getElementById('clMsg').textContent = '';
-      document.getElementById('clauseModal').classList.remove('hidden');
-    };
-
-    window.deleteClause = async (id, isPetrea) => {
-      const aviso = isPetrea
-        ? 'ATENÇÃO: esta é uma Cláusula Pétrea do Código de Conduta. Tem certeza absoluta que deseja excluí-la?'
-        : 'Excluir esta cláusula do Código de Conduta?';
-      if (!confirm(aviso)) return;
-      const { error } = await db.from('codigo_conduta').delete().eq('id', id);
-      if (error) alert(`Erro ao excluir: ${error.message}`);
-      else initSession();
-    };
-
-    document.getElementById('clauseForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const id = document.getElementById('clId').value;
-      const payload = {
-        ordem: parseInt(document.getElementById('clOrdem').value || '10', 10),
-        escopo: document.getElementById('clEscopo').value,
-        titulo: document.getElementById('clTitulo').value.trim(),
-        clausula: document.getElementById('clTexto').value.trim(),
-        petrea: document.getElementById('clPetrea').checked,
-        ativa: document.getElementById('clAtiva').checked,
-        atualizado_em: new Date().toISOString()
-      };
-      const { error } = id
-        ? await db.from('codigo_conduta').update(payload).eq('id', id)
-        : await db.from('codigo_conduta').insert(payload);
-
-      if (error) showMsg('clMsg', `Erro: ${error.message}`, false);
-      else { closeModal('clauseModal'); initSession(); }
-    });
-
-    function renderAgentesConfig() {
-      const box = document.getElementById('agentesConfigList');
-      if (!box) return;
-      const list = agentesCache.length ? agentesCache : AGENT_FALLBACKS;
-      box.innerHTML = list.map((a) => {
-        const vc = a.visual_config || {};
-        const vz = a.voz_config || {};
-        const prim = safeColor(vc.cor_primaria, '#0ea5e9');
-        const glow = safeColor(vc.cor_glow, '#38bdf8');
-        return `
-          <div class="list-item" style="border-left:4px solid ${prim};padding-left:10px">
-            <div>
-              <div class="item-title">
-                <span class="swatch" style="background:${prim}"></span>
-                <span class="swatch" style="background:${glow}"></span>
-                ${esc(a.nome)}
-                <span class="badge b-free">Gatilho: "${esc(a.palavra_ativacao || a.slug)}"</span>
-              </div>
-              <div class="item-sub">${esc(a.acronimo)}<br>Anim: ${esc(vc.animacao || 'pulse_ring')} · Voz: ${esc(vz.tom || 'padrão')} (${vz.velocidade || 1}x)</div>
-            </div>
-            <button type="button" class="btn-info" onclick="openEditAgent('${esc(a.slug)}')">Configurar</button>
-          </div>`;
-      }).join('');
-    }
-
-    window.openEditAgent = (slug) => {
-      const a = agentesCache.find((x) => x.slug === slug);
-      if (!a) return;
-      const vc = a.visual_config || {};
-      const vz = a.voz_config || {};
-      document.getElementById('agentModalTitle').textContent = `Configurar ${a.nome}`;
-      document.getElementById('agSlug').value = a.slug;
-      document.getElementById('agPalavra').value = a.palavra_ativacao || a.slug;
-      document.getElementById('agAnim').value = vc.animacao || 'pulse_ring';
-      document.getElementById('agCorPrim').value = safeColor(vc.cor_primaria, '#0ea5e9');
-      document.getElementById('agCorGlow').value = safeColor(vc.cor_glow, '#38bdf8');
-      document.getElementById('agAvatar2d').value = vc.avatar_2d_url || '';
-      document.getElementById('agAvatar3d').value = vc.avatar_3d_url || '';
-      document.getElementById('agVozTom').value = vz.tom || '';
-      document.getElementById('agVozVel').value = vz.velocidade ?? 1.0;
-      document.getElementById('agChimeUrl').value = vz.chime_url || '';
-      document.getElementById('agDominio').value = a.dominio || '';
-      document.getElementById('agPrompt').value = a.system_prompt || '';
-      document.getElementById('agMsg').textContent = '';
-      document.getElementById('agentModal').classList.remove('hidden');
-    };
-
-    document.getElementById('agentConfigForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const slug = document.getElementById('agSlug').value;
-      const payload = {
-        palavra_ativacao: document.getElementById('agPalavra').value.trim().toLowerCase(),
-        dominio: document.getElementById('agDominio').value.trim(),
-        system_prompt: document.getElementById('agPrompt').value.trim(),
-        visual_config: {
-          cor_primaria: document.getElementById('agCorPrim').value,
-          cor_glow: document.getElementById('agCorGlow').value,
-          animacao: document.getElementById('agAnim').value,
-          avatar_2d_url: document.getElementById('agAvatar2d').value.trim(),
-          avatar_3d_url: document.getElementById('agAvatar3d').value.trim()
-        },
-        voz_config: {
-          tom: document.getElementById('agVozTom').value.trim(),
-          velocidade: parseFloat(document.getElementById('agVozVel').value || '1.0'),
-          chime_url: document.getElementById('agChimeUrl').value.trim()
-        },
-        atualizado_em: new Date().toISOString()
-      };
-      const { error } = await db.from('agentes_conselho').update(payload).eq('slug', slug);
-      if (error) showMsg('agMsg', `Erro: ${error.message}`, false);
-      else { closeModal('agentModal'); initSession(); }
-    });
-
-    function renderAuditoriaList() {
-      const box = document.getElementById('auditoriaList');
-      if (!box) return;
-      const fModo = document.getElementById('audFilterModo')?.value || '';
-      const fAg = document.getElementById('audFilterAgente')?.value || '';
-      const filtered = auditoriaCache.filter((r) => (!fModo || r.modo === fModo) && (!fAg || r.agente_principal === fAg));
-
-      if (!filtered.length) {
-        box.innerHTML = '<p class="item-sub">Nenhuma deliberação encontrada para este filtro.</p>';
-        return;
-      }
-
-      const decBadge = {
-        PENDENTE: 'b-warn',
-        APROVADA: 'b-ok',
-        REJEITADA: 'b-danger',
-        MODIFICADA: 'b-free',
-        INFORMATIVO: 'b-free'
-      };
-
-      box.innerHTML = filtered.slice(0, 30).map((r) => `
-        <div class="list-item" style="flex-direction:column;align-items:stretch">
-          <div class="item-title" style="justify-content:space-between">
-            <span>
-              <span class="badge ${r.modo === 'CONSELHO' ? 'b-warn' : 'b-free'}">${esc(r.agente_principal.toUpperCase())}</span>
-              <span class="badge ${decBadge[r.decisao_humana] || 'b-free'}">${esc(r.decisao_humana || 'INFORMATIVO')}</span>
-              ${r.poseidon_acionado ? '<span class="badge b-danger">🔱 Poseidon</span>' : ''}
-            </span>
-            <span class="item-sub" style="margin:0">${brDateTime(r.criado_em)} · ${esc(r.modelo_utilizado || '')}</span>
-          </div>
-          <div class="item-sub" style="color:var(--text);margin-top:5px"><strong>Você:</strong> ${esc((r.mensagem_usuario || '').slice(0, 180))}${(r.mensagem_usuario || '').length > 180 ? '...' : ''}</div>
-          <div class="item-sub"><strong>Síntese:</strong> ${esc((r.resposta_sintese || '').slice(0, 260))}${(r.resposta_sintese || '').length > 260 ? '...' : ''}</div>
-          ${r.nota_humana ? `<div class="item-sub"><em>Sua nota:</em> ${esc(r.nota_humana)}</div>` : ''}
-          ${r.modo === 'CONSELHO' && r.decisao_humana === 'PENDENTE' ? `
-            <div class="vote-bar">
-              <button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${r.id}','APROVADA')">✓ Aprovar</button>
-              <button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${r.id}','MODIFICADA')">✎ Modificar</button>
-              <button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${r.id}','REJEITADA')">✕ Rejeitar</button>
-            </div>` : ''}
-        </div>`).join('');
-    }
-    document.getElementById('audFilterModo').addEventListener('change', renderAuditoriaList);
-    document.getElementById('audFilterAgente').addEventListener('change', renderAuditoriaList);
-
-    // === DIRETRIZES FINANCEIRAS ===
-    function renderDiretrizes(list) {
-      const box = document.getElementById('diretrizesList');
-      if (!box) return;
-      if (!list.length) { box.innerHTML = '<p class="item-sub">Nenhuma diretriz ativa ainda.</p>'; return; }
-      box.innerHTML = list.map((d) => `
-        <div class="list-item">
-          <div>
-            <div class="item-title"><span class="badge b-free">${esc(d.fase)}</span> ${esc(d.chave)} ${d.valor_numerico !== null ? `(${d.valor_numerico})` : ''}</div>
-            <div class="item-sub">${esc(d.regra_texto)}</div>
-          </div>
-          <button class="btn-danger" onclick="encerrarDiretriz('${d.id}')">Encerrar</button>
-        </div>`).join('');
-    }
-
-    window.encerrarDiretriz = async (id) => {
-      await db.from('diretrizes_jarvis').update({ ativa: false, vigencia_fim: todayISO() }).eq('id', id);
-      initSession();
-    };
-
-    document.getElementById('diretrizForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const numVal = document.getElementById('dNum').value;
-      const { error } = await db.from('diretrizes_jarvis').insert({
-        fase: document.getElementById('dFase').value,
-        chave: document.getElementById('dChave').value.trim().toUpperCase(),
-        valor_numerico: numVal ? parseFloat(numVal) : null,
-        regra_texto: document.getElementById('dTexto').value.trim()
-      });
-      if (error) showMsg('dMsg', `Erro: ${error.message}`, false);
-      else { showMsg('dMsg', 'Diretriz ativada!'); e.target.reset(); initSession(); }
-    });
-
-    // === ESTÚDIO DE PALETAS SEM CÓDIGO ===
-    function syncThemeFormUI() {
-      document.getElementById('uiTema').value = userPrefs.tema || 'jarvis-dark';
-      document.getElementById('uiUsarAccent').checked = !!userPrefs.accent;
-      if (userPrefs.accent) document.getElementById('uiAccent').value = userPrefs.accent;
-      const c = userPrefs.custom || { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' };
-      document.getElementById('uiBg').value = c.bg;
-      document.getElementById('uiSurface').value = c.surface;
-      document.getElementById('uiCustomAccent').value = c.accent;
-      toggleThemeStudio();
-      renderSavedPresets();
-    }
-
-    function toggleThemeStudio() {
-      const isCustom = document.getElementById('uiTema').value === 'custom';
-      document.getElementById('customColorsWrap').classList.toggle('hidden', !isCustom);
-      document.getElementById('accentSimpleWrap').classList.toggle('hidden', isCustom);
-    }
-
-    function previewLiveTheme() {
-      const isCustom = document.getElementById('uiTema').value === 'custom';
-      applyTheme({
-        ...userPrefs,
-        tema: document.getElementById('uiTema').value,
-        accent: !isCustom && document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : '',
-        custom: {
-          bg: document.getElementById('uiBg').value,
-          surface: document.getElementById('uiSurface').value,
-          accent: document.getElementById('uiCustomAccent').value
-        }
-      });
-    }
-
-    document.getElementById('uiTema').addEventListener('change', () => { toggleThemeStudio(); previewLiveTheme(); });
-    ['uiBg', 'uiSurface', 'uiCustomAccent', 'uiAccent', 'uiUsarAccent'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', previewLiveTheme);
-    });
-
-    function renderSavedPresets() {
-      const box = document.getElementById('presetsSavedList');
-      const list = userPrefs.presets || [];
-      if (!list.length) { box.innerHTML = ''; return; }
-      box.innerHTML = '<div class="item-sub" style="margin-bottom:6px">Suas paletas salvas:</div>' +
-        list.map((p, idx) => `
-          <div class="list-item">
-            <div class="item-title">
-              <span class="swatch" style="background:${esc(p.bg)}"></span>
-              <span class="swatch" style="background:${esc(p.surface)}"></span>
-              <span class="swatch" style="background:${esc(p.accent)}"></span>
-              ${esc(p.nome)}
-            </div>
-            <div class="actions-row">
-              <button type="button" class="btn-ok" onclick="aplicarPreset(${idx})">Usar</button>
-              <button type="button" class="btn-danger" onclick="excluirPreset(${idx})">Excluir</button>
-            </div>
-          </div>`).join('');
-    }
-
-    async function persistUserPrefs(msgText) {
-      if (!currentProfile) return;
-      applyTheme(userPrefs);
-      const { error } = await db.from('usuarios').update({ preferencias_ui: userPrefs }).eq('id', currentProfile.id);
-      if (error) showMsg('tMsg', `Erro: ${error.message}`, false);
-      else showMsg('tMsg', msgText || 'Aparência salva no seu perfil!');
-    }
-
-    document.getElementById('btnSavePreset').addEventListener('click', async () => {
-      const nome = document.getElementById('uiPresetName').value.trim();
-      if (!nome) return showMsg('tMsg', 'Dê um nome para guardar a paleta.', false);
-      const novo = { nome, bg: document.getElementById('uiBg').value, surface: document.getElementById('uiSurface').value, accent: document.getElementById('uiCustomAccent').value };
-      userPrefs.presets = [...(userPrefs.presets || []).filter((p) => p.nome.toLowerCase() !== nome.toLowerCase()), novo];
-      userPrefs.tema = 'custom';
-      userPrefs.custom = { bg: novo.bg, surface: novo.surface, accent: novo.accent };
-      document.getElementById('uiPresetName').value = '';
-      renderSavedPresets();
-      await persistUserPrefs(`Paleta "${nome}" guardada e aplicada!`);
-    });
-
-    window.aplicarPreset = async (idx) => {
-      const p = userPrefs.presets?.[idx];
-      if (!p) return;
-      userPrefs.tema = 'custom';
-      userPrefs.custom = { bg: p.bg, surface: p.surface, accent: p.accent };
-      syncThemeFormUI();
-      await persistUserPrefs(`Paleta "${p.nome}" aplicada!`);
-    };
-
-    window.excluirPreset = async (idx) => {
-      userPrefs.presets = (userPrefs.presets || []).filter((_, i) => i !== idx);
-      renderSavedPresets();
-      await persistUserPrefs('Paleta removida.');
-    };
-
-    document.getElementById('temaForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const isCustom = document.getElementById('uiTema').value === 'custom';
-      userPrefs = {
-        ...userPrefs,
-        tema: document.getElementById('uiTema').value,
-        accent: !isCustom && document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : '',
-        custom: { bg: document.getElementById('uiBg').value, surface: document.getElementById('uiSurface').value, accent: document.getElementById('uiCustomAccent').value }
-      };
-      await persistUserPrefs('Aparência salva no seu perfil!');
-    });
-
-    // === PERFIL DE COMUNICAÇÃO & PERMISSÕES EFETIVAS ===
-    document.getElementById('perfilForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentProfile) return;
-      const { error } = await db.from('usuarios').update({
-        tom_ia: document.getElementById('pTom').value.trim(),
-        foco_alertas: document.getElementById('pFoco').value.trim()
-      }).eq('id', currentProfile.id);
-      if (error) showMsg('pMsg', `Erro: ${error.message}`, false);
-      else showMsg('pMsg', 'Perfil de comunicação atualizado!');
-    });
-
-    function renderPermissoes(users) {
-      const box = document.getElementById('permissoesList');
-      if (!box) return;
-      if (!users.length) { box.innerHTML = '<p class="item-sub">Nenhum usuário encontrado.</p>'; return; }
-      const mods = [
-        ['jarvis', 'J.A.R.V.I.S.'],
-        ['investimentos', 'Investimentos'],
-        ['athena', 'A.T.H.E.N.A.'],
-        ['alfred', 'A.L.F.R.E.D.'],
-        ['ratchet', 'R.A.T.C.H.E.T.'],
-        ['poseidon', 'P.O.S.E.I.D.O.N.']
-      ];
-      box.innerHTML = users.map((u) => {
-        const p = u.permissoes_modulos || { jarvis: true, investimentos: true, athena: true, alfred: true, poseidon: true };
-        return `
-          <div class="list-item" style="flex-direction:column;align-items:stretch">
-            <div class="item-title">${esc(u.nome)} <span class="badge b-free">${esc(u.email || '')}</span></div>
-            <div class="actions-row" style="justify-content:flex-start;margin-top:6px">
-              ${mods.map(([k, lbl]) => `
-                <label class="chip" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:5px">
-                  <input type="checkbox" style="width:auto;margin:0" ${p[k] !== false ? 'checked' : ''} onchange="togglePerm('${u.id}','${k}',this.checked)" />
-                  ${lbl}
-                </label>`).join('')}
-            </div>
-          </div>`;
-      }).join('');
-    }
-
-    window.togglePerm = async (userId, modKey, checked) => {
-      const u = usuariosCache.find((x) => x.id === userId);
-      if (!u) return;
-      const next = { ...(u.permissoes_modulos || { jarvis: true, investimentos: true, athena: true, alfred: true, poseidon: true }), [modKey]: checked };
-      u.permissoes_modulos = next;
-      const { error } = await db.from('usuarios').update({ permissoes_modulos: next }).eq('id', userId);
-      if (error) return showMsg('permMsg', `Erro ao salvar permissão: ${error.message}`, false);
-
-      if (currentProfile && currentProfile.id === userId) {
-        currentProfile.permissoes_modulos = next;
-        applyPermissionsUI();
-      }
-      showMsg('permMsg', `Permissão de ${u.nome} atualizada!`);
-    };
-
-    initSession();
-  </script>
+  <script src="./js/core.js?v=10"></script>
+  <script src="./js/finance.js?v=10"></script>
+  <script src="./js/council.js?v=10"></script>
 </body>
 </html>
