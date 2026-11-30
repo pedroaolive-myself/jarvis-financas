@@ -1550,7 +1550,7 @@ function formatAiText(text) {
 
     // === PERMISSÕES EFETIVAS NA INTERFACE ===
     function getMyPerms() {
-      const defaults = { jarvis: true, investimentos: true, athena: true, alfred: true, poseidon: true };
+      const defaults = { jarvis: true, investimentos: true, athena: true, ratchet: true, alfred: true, poseidon: true };
       return { ...defaults, ...(currentProfile?.permissoes_modulos || {}) };
     }
 
@@ -1571,7 +1571,7 @@ function formatAiText(text) {
       }
 
       // Garante que o agente ativo seja permitido para este login
-      const allowedAgents = ['jarvis', 'athena', 'alfred', 'poseidon'].filter((s) => perms[s] !== false);
+      const allowedAgents = ['athena', 'jarvis', 'alfred','ratchet', 'poseidon'].filter((s) => perms[s] !== false);
       if (perms.athena !== false) allowedAgents.push('conselho');
       if (!allowedAgents.includes(activeAgent)) {
         activeAgent = allowedAgents[0] || 'jarvis';
@@ -1665,7 +1665,7 @@ function formatAiText(text) {
         db.from('mapa_prioridades').select('*').neq('status', 'CONCLUIDO').order('prioridade', { ascending: true }),
         db.from('agentes_conselho').select('*').order('nivel_desempate', { ascending: true }),
         db.from('codigo_conduta').select('*').order('ordem', { ascending: true }),
-        db.from('auditoria_conselho').select('*').order('criado_em', { ascending: false }).limit(50)
+        db.from('auditoria_conselho').select('*').order('criado_em', { ascending: false }).limit(120)
       ]);
 
       usuariosCache = usersRes.data || [];
@@ -3310,6 +3310,7 @@ function formatAiText(text) {
         ['investimentos', 'Investimentos'],
         ['athena', 'A.T.H.E.N.A.'],
         ['alfred', 'A.L.F.R.E.D.'],
+        ['ratchet', 'R.A.T.C.H.E.T.'],
         ['poseidon', 'P.O.S.E.I.D.O.N.']
       ];
       box.innerHTML = users.map((u) => {
