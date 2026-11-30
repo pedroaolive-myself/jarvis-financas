@@ -2564,6 +2564,125 @@ function formatAiText(text) {
         || AGENT_FALLBACKS[0];
     }
 
+   const chatMsgStore = new Map();
+    let chatMsgSeq = 0;
+    let pendingEditAuditId = null;
+
+    function registerChatMsg(meta) {
+      const mid = `m_${++chatMsgSeq}`;
+      chatMsgStore.set(mid, meta);
+      return mid;
+    }
+
+    function formatCouncilPlainText(c = {}) {
+      const parts = ['⚖️ DELIBERAÇÃO DO CONSELHO'];
+      if (c.parecer_jarvis) parts.push(`\n[J.A.R.V.I.S.]\n${c.parecer_jarvis}`);
+      if (c.parecer_ratchet) parts.push(`\n[R.A.T.C.H.E.T.]\n${c.parecer_ratchet}`);
+      if (c.parecer_alfred) parts.push(`\n[A.L.F.R.E.D.]\n${c.parecer_alfred}`);
+      if (c.athena_autorizou_poseidon && c.ataque_poseidon) parts.push(`\n[P.O.S.E.I.D.O.N.]\n${c.ataque_poseidon}`);
+      if (c.parecer_athena) parts.push(`\n[A.T.H.E.N.A.]\n${c.parecer_athena}`);
+      if (c.sintese_final) parts.push(`\n[SÍNTESE FINAL]\n${c.sintese_final}`);
+      return parts.join('\n');
+    }
+
+    async function copyToClipboard(text, btnEl) {
+      let ok = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch {}
+      if (!ok) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { ok = document.execCommand('copy'); } catch {}
+        ta.remove();
+      }
+      if (btnEl && ok) {
+        const orig = btnEl.textContent;
+        btnEl.textContent = '✓ Copiado';
+        setTimeout(() => { btnEl.textContent = orig; }, 1400);
+      }
+    }
+
+    function buildMsgActionsEl(meta) {
+      const mid = registerChatMsg(meta);
+      const bar = document.createElement('div');
+      bar.className = 'msg-actions';
+      if (meta.role === 'user') {
+        bar.innerHTML = `
+          <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)" title="Copiar mensagem">📋 Copiar</button>
+          <button type="button" class="msg-act-btn" onclick="editChatMsg('${mid}')" title="Editar e reenviar do zero">✎ Editar</button>`;
+      } else {
+        bar.innerHTML = `
+          <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)" title="Copiar resposta">📋 Copiar</button>
+          <button type="button" class="msg-act-btn" onclick="shareChatMsg('${mid}', this)" title="Compartilhar">↗ Compartilhar</button>
+          ${meta.userText ? `<button type="button" class="msg-act-btn" onclick="retryChatMsg('${mid}')" title="Apagar e gerar novamente">↻ Tentar novamente</button>` : ''}`;
+      }
+      return bar;
+    }
+
+    window.copyChatMsg = async (mid, btnEl) => {
+      const item = chatMsgStore.get(mid);
+      if (item) await copyToClipboard(item.text || '', btnEl);
+    };
+
+    window.shareChatMsg = async (mid, btnEl) => {
+      const item = chatMsgStore.get(mid);
+      if (!item) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: getAgentMeta(activeAgent).nome, text: item.text || '' });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      await copyToClipboard(item.text || '', btnEl);
+    };
+
+    window.retryChatMsg = async (mid) => {
+      const item = chatMsgStore.get(mid);
+      if (!item || !item.userText) return;
+      if (document.getElementById('btnChatSend')?.disabled) return;
+      if (item.auditId) {
+        const { error } = await db.from('auditoria_conselho').delete().eq('id', item.auditId);
+        if (error) return alert(`Erro ao apagar resposta anterior: ${error.message}`);
+        auditoriaCache = auditoriaCache.filter((r) => r.id !== item.auditId);
+        renderAuditoriaList();
+        renderStageSessions();
+      }
+      loadChatSessionHistory();
+      await sendChatMessage(item.userText);
+    };
+
+    window.editChatMsg = (mid) => {
+      const item = chatMsgStore.get(mid);
+      if (!item) return;
+      pendingEditAuditId = item.auditId || null;
+      const input = document.getElementById('chatInput');
+      input.value = item.userText || item.text || '';
+      document.getElementById('editMsgBanner')?.classList.remove('hidden');
+      input.focus();
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    function clearEditState() {
+      pendingEditAuditId = null;
+      document.getElementById('editMsgBanner')?.classList.add('hidden');
+    }
+
+    window.cancelEditChatMsg = () => {
+      clearEditState();
+      document.getElementById('chatInput').value = '';
+    };
+
     function renderAgentHub() {
       const perms = getMyPerms();
       const box = document.getElementById('agentSelector');
@@ -2572,19 +2691,21 @@ function formatAiText(text) {
       const list = (agentesCache.length ? agentesCache : AGENT_FALLBACKS)
         .filter((a) => perms[a.slug] !== false);
 
-      const rankLabel = { 1: 'Presidência', 2: '2º Desempate', 3: '3º Técnico', 4: 'Sob Tutela' };
-      const rankBadge = { 1: 'b-warn', 2: 'b-ok', 3: 'b-free', 4: 'b-danger' };
+      const rankLabel = { 1: 'Presidência', 2: '2º Patrimônio', 3: '3º Saúde', 4: '4º Técnico/Seg.', 5: 'Sob Tutela' };
+      const rankBadge = { 1: 'b-warn', 2: 'b-ok', 3: 'b-free', 4: 'b-free', 5: 'b-danger' };
 
       let html = list.map((a) => {
         const vc = a.visual_config || {};
         const prim = safeColor(vc.cor_primaria, '#0ea5e9');
         const glow = safeColor(vc.cor_glow, '#38bdf8');
         const isAct = activeAgent === a.slug;
+        const isTopFull = a.slug === 'athena';
         const bCls = rankBadge[a.nivel_desempate] || 'b-free';
         const bTxt = rankLabel[a.nivel_desempate] || 'Ativo';
+        const bgStyle = isTopFull ? `;background:${tintBg(prim, 0.16)}` : '';
         return `
-          <button type="button" class="agent-pill ${isAct ? 'active' : ''}"
-            style="border-left-color:${prim};--pill-color:${prim};--pill-glow:${glow}"
+          <button type="button" class="agent-pill ${isTopFull ? 'agent-pill-full' : ''} ${isAct ? 'active' : ''}"
+            style="border-left-color:${prim};--pill-color:${prim};--pill-glow:${glow}${bgStyle}"
             onclick="selectAgent('${esc(a.slug)}')">
             <strong>${esc(a.nome)} <span class="badge ${bCls}">${bTxt}</span></strong>
             <span>${esc(a.dominio)}</span>
@@ -2597,14 +2718,13 @@ function formatAiText(text) {
           <button type="button" class="agent-pill agent-pill-full ${isCons ? 'active' : ''}"
             style="border-left-color:#d4af37;--pill-color:#d4af37;--pill-glow:#38bdf8"
             onclick="selectAgent('conselho')">
-            <strong>⚖️ Convocar Conselho Completo <span class="badge b-warn">4 IAs + Seu Voto</span></strong>
-            <span>Pareceres separados de J.A.R.V.I.S., A.L.F.R.E.D., P.O.S.E.I.D.O.N. (sob tutela) e síntese/desempate de A.T.H.E.N.A. com trilha de auditoria.</span>
+            <strong>⚖️ Convocar Conselho Completo <span class="badge b-warn">5 IAs + Seu Voto</span></strong>
+            <span>Pareceres separados de J.A.R.V.I.S., R.A.T.C.H.E.T., A.L.F.R.E.D., P.O.S.E.I.D.O.N. (sob tutela) e síntese/desempate de A.T.H.E.N.A. com trilha de auditoria.</span>
           </button>`;
       }
 
       box.innerHTML = html;
 
-      // Aplica atmosfera visual dinâmica do agente ativo
       const meta = getAgentMeta(activeAgent);
       const vc = meta.visual_config || {};
       const prim = safeColor(vc.cor_primaria, '#0ea5e9');
@@ -2615,9 +2735,7 @@ function formatAiText(text) {
       document.documentElement.style.setProperty('--agent-glow', glow);
 
       const stage = document.getElementById('iaStageCard');
-      if (stage) {
-        stage.className = `card ia-stage anim-${anim}`;
-      }
+      if (stage) stage.className = `card ia-stage anim-${anim}`;
 
       const av = document.getElementById('stageAvatar');
       if (av) {
@@ -2645,39 +2763,108 @@ function formatAiText(text) {
         : `Enviar para ${meta.nome}`;
 
       document.getElementById('poseidonForceWrap').classList.toggle('hidden', activeAgent !== 'conselho');
+      document.getElementById('analiticoWrap')?.classList.toggle('hidden', !['athena', 'ratchet'].includes(activeAgent));
       document.getElementById('chatBuscaWrap').classList.toggle('hidden', activeAgent === 'conselho');
 
       const radarCard = document.getElementById('radarGlobalCard');
-      if (radarCard) {
-        radarCard.classList.toggle('hidden', activeAgent !== 'jarvis' || perms.jarvis === false);
-      }
+      if (radarCard) radarCard.classList.toggle('hidden', activeAgent !== 'jarvis' || perms.jarvis === false);
+
+      renderStageSessions();
     }
 
+    function closeStageMenu() {
+      document.getElementById('stageMenuPanel')?.classList.add('hidden');
+      document.getElementById('btnStageMenu')?.classList.remove('open');
+    }
+
+    function renderStageSessions() {
+      const box = document.getElementById('stageSessionsList');
+      if (!box) return;
+      const currentTag = getSessionTag(activeAgent);
+      const grouped = new Map();
+
+      auditoriaCache
+        .filter((r) => r.agente_principal === activeAgent)
+        .forEach((r) => {
+          const tag = r.sessao_tag || 'padrao';
+          if (!grouped.has(tag)) grouped.set(tag, []);
+          grouped.get(tag).push(r);
+        });
+
+      if (!grouped.size) {
+        box.innerHTML = '<div class="item-sub" style="margin:0">Nenhuma conversa salva ainda com este agente.</div>';
+        return;
+      }
+
+      const sessions = Array.from(grouped.entries()).map(([tag, rows]) => {
+        const firstMsg = String(rows[rows.length - 1]?.mensagem_usuario || 'Conversa sem título')
+          .replace(/^\s*\[(?:analitico|analítico|ciencia|ciência)\]\s*/i, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const title = firstMsg.length > 46 ? firstMsg.slice(0, 46) + '…' : firstMsg;
+        return { tag, title, lastDate: rows[0]?.criado_em, count: rows.length };
+      });
+
+      box.innerHTML = sessions.map((s) => `
+        <button type="button" class="session-item ${s.tag === currentTag ? 'active' : ''}" onclick="selectSessionTag('${esc(s.tag)}')">
+          <span class="session-title">${esc(s.title)}</span>
+          <span class="session-meta">${s.count}x · ${brDateTime(s.lastDate)}</span>
+        </button>`).join('');
+    }
+
+    document.getElementById('btnStageMenu').addEventListener('click', () => {
+      const panel = document.getElementById('stageMenuPanel');
+      const btn = document.getElementById('btnStageMenu');
+      if (!panel) return;
+      const willOpen = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willOpen);
+      btn?.classList.toggle('open', willOpen);
+      if (willOpen) renderStageSessions();
+    });
+
+    window.selectSessionTag = (tag) => {
+      clearEditState();
+      localStorage.setItem(`jarvis_sess_${activeAgent}`, tag);
+      loadChatSessionHistory();
+      renderStageSessions();
+      closeStageMenu();
+    };
+
     window.selectAgent = (slug) => {
+      clearEditState();
       activeAgent = slug;
       localStorage.setItem('jarvis_active_agent', slug);
+      closeStageMenu();
       renderAgentHub();
       loadChatSessionHistory();
     };
 
     window.runAgentChip = (idx) => {
       const chip = (AGENT_CHIPS[activeAgent] || [])[idx];
+      closeStageMenu();
       if (chip) sendChatMessage(chip.msg);
     };
 
     document.getElementById('btnNewSession').addEventListener('click', () => {
+      clearEditState();
       rotateSessionTag(activeAgent);
       loadChatSessionHistory();
+      renderStageSessions();
+      closeStageMenu();
     });
 
-    function appendChat(role, html) {
+    function appendChat(role, html, actionMeta = null) {
       const box = document.getElementById('chatHistory');
-      const div = document.createElement('div');
-      div.className = `bubble ${role}`;
-      div.innerHTML = html;
-      box.appendChild(div);
+      const wrap = document.createElement('div');
+      wrap.className = `msg-wrap ${role}`;
+      const bubble = document.createElement('div');
+      bubble.className = `bubble ${role}`;
+      bubble.innerHTML = html;
+      wrap.appendChild(bubble);
+      if (actionMeta) wrap.appendChild(buildMsgActionsEl(actionMeta));
+      box.appendChild(wrap);
       box.scrollTop = box.scrollHeight;
-      return div;
+      return { wrap, bubble };
     }
 
     function buildCouncilHtml(conselho, auditoriaId, decisaoAtual = 'PENDENTE', notaAtual = '') {
@@ -2729,20 +2916,25 @@ function formatAiText(text) {
             </div>
           </div>
 
-          <div class="opinion-box" style="border-left-color:#0ea5e9">
-            <div class="opinion-label" style="color:#0ea5e9"><span>J.A.R.V.I.S. · Material & Caixa</span></div>
+          <div class="opinion-box" style="border-left-color:#10b981">
+            <div class="opinion-label" style="color:#10b981"><span>J.A.R.V.I.S. · Material & Caixa</span></div>
             <div>${formatAiText(c.parecer_jarvis || 'Sem parecer.')}</div>
           </div>
 
-          <div class="opinion-box" style="border-left-color:#10b981">
-            <div class="opinion-label" style="color:#10b981"><span>A.L.F.R.E.D. · Técnico & Execução</span></div>
+          <div class="opinion-box" style="border-left-color:#06b6d4">
+            <div class="opinion-label" style="color:#06b6d4"><span>🩺 R.A.T.C.H.E.T. · Saúde & Bem-Estar</span></div>
+            <div>${formatAiText(c.parecer_ratchet || 'Sem impacto clínico relevante.')}</div>
+          </div>
+
+          <div class="opinion-box" style="border-left-color:#cbd5e1">
+            <div class="opinion-label" style="color:#cbd5e1"><span>A.L.F.R.E.D. · Técnico & Segurança</span></div>
             <div>${formatAiText(c.parecer_alfred || 'Sem parecer.')}</div>
           </div>
 
           ${poseidonBlock}
 
-          <div class="opinion-box" style="border-left-color:#d4af37">
-            <div class="opinion-label" style="color:#d4af37"><span>🦉 A.T.H.E.N.A. · Presidência & Contramedida</span></div>
+          <div class="opinion-box" style="border-left-color:#2563eb">
+            <div class="opinion-label" style="color:#60a5fa"><span>🦉 A.T.H.E.N.A. · Presidência & Contramedida</span></div>
             <div>${formatAiText(c.parecer_athena || 'Sem parecer.')}</div>
           </div>
 
@@ -2783,6 +2975,7 @@ function formatAiText(text) {
     function loadChatSessionHistory() {
       const box = document.getElementById('chatHistory');
       if (!box) return;
+      chatMsgStore.clear();
       const sessTag = getSessionTag(activeAgent);
       const rows = auditoriaCache
         .filter((r) => r.agente_principal === activeAgent && r.sessao_tag === sessTag)
@@ -2800,11 +2993,21 @@ function formatAiText(text) {
       }
 
       rows.forEach((r) => {
-        appendChat('user', esc(r.mensagem_usuario));
+        const uText = String(r.mensagem_usuario || '');
+        appendChat('user', esc(uText), { role: 'user', auditId: r.id, text: uText, userText: uText });
         if (r.modo === 'CONSELHO' && r.pareceres_json) {
-          appendChat('ai', buildCouncilHtml(r.pareceres_json, r.id, r.decisao_humana, r.nota_humana || ''));
+          appendChat(
+            'ai',
+            buildCouncilHtml(r.pareceres_json, r.id, r.decisao_humana, r.nota_humana || ''),
+            { role: 'ai', auditId: r.id, text: formatCouncilPlainText(r.pareceres_json), userText: uText }
+          );
         } else {
-          appendChat('ai', formatAiText(r.resposta_sintese || ''));
+          const aiText = String(r.resposta_sintese || '');
+          appendChat(
+            'ai',
+            formatAiText(aiText),
+            { role: 'ai', auditId: r.id, text: aiText, userText: uText }
+          );
         }
       });
     }
@@ -2814,11 +3017,11 @@ function formatAiText(text) {
       if (!texto) return;
       const btn = document.getElementById('btnChatSend');
       const sessTag = getSessionTag(activeAgent);
-      appendChat('user', esc(texto));
 
+      const userMsg = appendChat('user', esc(texto));
       const isConselho = activeAgent === 'conselho';
-      const loading = appendChat('ai', isConselho
-        ? '<em>Convocando os 4 agentes sob o Código de Conduta...</em>'
+      const aiMsg = appendChat('ai', isConselho
+        ? '<em>Convocando os 5 agentes sob o Código de Conduta...</em>'
         : `<em>Consultando ${esc(getAgentMeta(activeAgent).nome)}...</em>`);
 
       btn.disabled = true;
@@ -2831,7 +3034,9 @@ function formatAiText(text) {
             sessao_tag: sessTag,
             convocar_poseidon: convocarPoseidon
           });
-          loading.innerHTML = buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', '');
+          aiMsg.bubble.innerHTML = buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', '');
+          userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
+          aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: formatCouncilPlainText(res.conselho), userText: texto }));
           auditoriaCache.unshift({
             id: res.auditoria_id,
             usuario_id: currentProfile?.id || null,
@@ -2850,14 +3055,19 @@ function formatAiText(text) {
           });
         } else {
           const usarBusca = document.getElementById('chatBusca').checked;
+          const modoAnalitico = ['athena', 'ratchet'].includes(activeAgent) && document.getElementById('chatAnalitico')?.checked === true;
           const res = await callJarvisBrain({
             acao: 'consultar',
             agente: activeAgent,
             mensagem: texto,
             sessao_tag: sessTag,
-            usar_busca: usarBusca
+            usar_busca: usarBusca,
+            modo_analitico: modoAnalitico
           });
-          loading.innerHTML = formatAiText(res.resposta || 'Sem resposta.') + renderSourcesHtml(res.fontes);
+          const aiText = res.resposta || 'Sem resposta.';
+          aiMsg.bubble.innerHTML = formatAiText(aiText) + renderSourcesHtml(res.fontes);
+          userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
+          aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: aiText, userText: texto }));
           auditoriaCache.unshift({
             id: res.auditoria_id,
             usuario_id: currentProfile?.id || null,
@@ -2865,7 +3075,7 @@ function formatAiText(text) {
             agente_principal: activeAgent,
             sessao_tag: sessTag,
             mensagem_usuario: texto,
-            resposta_sintese: res.resposta || '',
+            resposta_sintese: aiText,
             pareceres_json: null,
             poseidon_acionado: activeAgent === 'poseidon',
             desempate_por: null,
@@ -2876,8 +3086,11 @@ function formatAiText(text) {
           });
         }
         renderAuditoriaList();
+        renderStageSessions();
       } catch (err) {
-        loading.innerHTML = `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`;
+        aiMsg.bubble.innerHTML = `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`;
+        userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: null, text: texto, userText: texto }));
+        aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: null, text: err.message, userText: texto }));
       } finally {
         btn.disabled = false;
         const box = document.getElementById('chatHistory');
@@ -2892,6 +3105,16 @@ function formatAiText(text) {
       const msg = input.value.trim();
       if (!msg) return;
       input.value = '';
+
+      if (pendingEditAuditId) {
+        const delId = pendingEditAuditId;
+        clearEditState();
+        await db.from('auditoria_conselho').delete().eq('id', delId);
+        auditoriaCache = auditoriaCache.filter((r) => r.id !== delId);
+        renderAuditoriaList();
+        renderStageSessions();
+        loadChatSessionHistory();
+      }
       await sendChatMessage(msg);
     });
 
