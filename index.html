@@ -723,14 +723,51 @@
         </div>
 
         <div id="iaStageCard" class="card ia-stage">
-          <div class="ia-laser-bar"></div>
-          <h2 style="margin-top:4px">
-            <div class="agent-identity">
-              <div id="stageAvatar" class="agent-avatar">J</div>
-              <div>
-                <div id="stageTitle">J.A.R.V.I.S.</div>
-                <div id="stageSubtitle" class="item-sub" style="margin:0">Material, Caixa & BCB</div>
-              </div>
+  <div class="ia-laser-bar"></div>
+  <div class="stage-head">
+    <div class="agent-identity">
+      <div id="stageAvatar" class="agent-avatar">J</div>
+      <div class="agent-meta">
+        <div id="stageTitle" class="stage-title">J.A.R.V.I.S.</div>
+        <div id="stageSubtitle" class="item-sub" style="margin:0">Material, Caixa & BCB</div>
+      </div>
+    </div>
+    <button type="button" class="btn-ghost stage-menu-btn" id="btnStageMenu" title="Ações rápidas e histórico">⋮</button>
+  </div>
+
+  <div id="stageMenuPanel" class="stage-menu-panel hidden">
+    <div class="stage-menu-top">
+      <span class="stage-menu-label">Ações Rápidas</span>
+      <button type="button" class="btn-ok" id="btnNewSession">+ Nova Conversa</button>
+    </div>
+    <div id="stageChips" class="chips" style="margin-bottom:10px"></div>
+    <div class="stage-menu-label" style="margin-bottom:6px">Histórico de Conversas</div>
+    <div id="stageSessionsList" class="stage-sessions-list"></div>
+  </div>
+
+  <div id="chatHistory" class="chat-box"></div>
+
+  <form id="chatForm">
+    <div id="editMsgBanner" class="edit-banner hidden">
+      <span>✎ Editando mensagem (substituirá a resposta anterior ao enviar)</span>
+      <button type="button" class="btn-ghost" onclick="cancelEditChatMsg()">Cancelar</button>
+    </div>
+    <textarea id="chatInput" placeholder="Digite sua mensagem..."></textarea>
+    <label id="poseidonForceWrap" class="check-row hidden">
+      <input id="chatForcePoseidon" type="checkbox" />
+      Exigir entrada de P.O.S.E.I.D.O.N. (teste de estresse / Pre-Mortem obrigatório)
+    </label>
+    <label id="analiticoWrap" class="check-row hidden">
+      <input id="chatAnalitico" type="checkbox" />
+      🔬 Modo Analítico Profundo (OpenAlex / PubMed + Metacognição · grátis)
+    </label>
+    <label id="chatBuscaWrap" class="check-row">
+      <input id="chatBusca" type="checkbox" />
+      Busca Google na web (opcional · requer Tier 1; Selic/CDI/IPCA já vêm grátis do BCB)
+    </label>
+    <button class="btn-agent" id="btnChatSend" type="submit">Enviar para J.A.R.V.I.S.</button>
+  </form>
+</div>
             </div>
             <div class="actions-row">
               <button type="button" class="btn-ghost" id="btnNewSession" title="Inicia nova sessão sem apagar auditoria">+ Nova Sessão</button>
