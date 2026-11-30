@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jarvis-8';
+const CACHE_NAME = 'jarvis-9';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
