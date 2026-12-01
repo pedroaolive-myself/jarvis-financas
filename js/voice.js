@@ -1,4 +1,4 @@
-// === MÓDULO DE VOZ, ATENÇÃO SINCRONIZADA (SARA), WEB PUSH & HANDOFF ===
+// === MÓDULO DE VOZ NEURAL (5 TIMBRES), ATENÇÃO SINCRONIZADA (SARA), WEB PUSH & HANDOFF ===
 window.VoiceHub = (() => {
   const ATTENTION_MODES = ['LIVRE', 'FOCO', 'DORMINDO'];
   const ATTENTION_META = {
@@ -11,6 +11,54 @@ window.VoiceHub = (() => {
   let recognition = null;
   let isListening = false;
   let toastTimer = null;
+
+  // Player único destravado no gesto do usuário (evita bloqueio de autoplay no Android)
+  const sharedAudio = new Audio();
+  let lastBlobUrl = null;
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  function unlockAudio() {
+    try {
+      sharedAudio.src = SILENT_WAV;
+      sharedAudio.volume = 0.01;
+      const p = sharedAudio.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch {}
+  }
+
+  function stopSpeaking() {
+    try { sharedAudio.pause(); sharedAudio.currentTime = 0; } catch {}
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function pcmToWavBlob(pcmBytes, sampleRate = 24000) {
+    const header = new ArrayBuffer(44);
+    const v = new DataView(header);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    v.setUint32(4, 36 + pcmBytes.byteLength, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); // PCM
+    v.setUint16(22, 1, true); // Mono
+    v.setUint32(24, sampleRate, true);
+    v.setUint32(28, sampleRate * 2, true);
+    v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    v.setUint32(40, pcmBytes.byteLength, true);
+    return new Blob([header, pcmBytes], { type: 'audio/wav' });
+  }
 
   function updateAttentionUI() {
     const btn = document.getElementById('btnAttentionMode');
@@ -103,7 +151,7 @@ window.VoiceHub = (() => {
         statusEl.textContent = `Ativo · ${swVer}`;
         statusEl.className = 'badge b-ok';
       } else if (!swOk) {
-        statusEl.textContent = `SW ${swVer} (atualize/reabra)`;
+        statusEl.textContent = `SW ${swVer} (reabra o app)`;
         statusEl.className = 'badge b-danger';
       } else {
         statusEl.textContent = `Inativo · ${swVer}`;
@@ -127,7 +175,7 @@ window.VoiceHub = (() => {
       return showMsg('pushMsg', `Permissão de notificação está "${perm}" no aparelho.`, false);
     }
 
-    showMsg('pushMsg', 'Verificando motor local (SW) e registrando chave...', true);
+    showMsg('pushMsg', 'Registrando chave criptográfica deste aparelho...', true);
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
       await reg.update().catch(() => {});
@@ -136,7 +184,7 @@ window.VoiceHub = (() => {
       const swVer = await getActiveSwVersion(reg);
       const swNum = Number((swVer || '').match(/jarvis-v(\d+)/)?.[1] || 0);
       if (swNum < 14) {
-        showMsg('pushMsg', `Motor ainda em "${swVer}". Confirme se o sw.js v14+ foi salvo no GitHub, feche o app e abra novamente.`, false);
+        showMsg('pushMsg', `Motor ainda em "${swVer}". Feche o app completamente e abra novamente.`, false);
         refreshPushStatusUI();
         return;
       }
@@ -170,7 +218,7 @@ window.VoiceHub = (() => {
 
       if (dbErr) throw new Error(dbErr.message);
 
-      showMsg('pushMsg', `Alertas ativados em ${label} (${swVer})! Agora clique em "Enviar Push de Teste".`, true);
+      showMsg('pushMsg', `Alertas ativados em ${label} (${swVer})!`, true);
       refreshPushStatusUI();
     } catch (err) {
       showMsg('pushMsg', `Erro ao ativar: ${err.message}`, false);
@@ -185,18 +233,14 @@ window.VoiceHub = (() => {
     try {
       const reg = await navigator.serviceWorker.ready;
       await reg.showNotification('💧 R.A.T.C.H.E.T. · Teste Local', {
-        body: 'Se você vê este aviso, as notificações do Android estão liberadas!',
+        body: 'Notificações do Android liberadas!',
         icon: './icon-512.jpg',
         badge: './icon-512.jpg',
         tag: 'ratchet-local-test',
         renotify: true,
-        vibrate: [150, 70, 150],
-        actions: [
-          { action: 'confirmar', title: '✅ Já bebi' },
-          { action: 'adiar', title: '⏰ +20 min' }
-        ]
+        actions: [{ action: 'confirmar', title: '✅ Já bebi' }, { action: 'adiar', title: '⏰ +20 min' }]
       });
-      showMsg('pushMsg', 'Aviso local disparado! Puxe a barra do Android. Se NÃO aparecer, libere notificações do site nas Configurações do Android → Apps → Chrome.', true);
+      showMsg('pushMsg', 'Aviso local disparado!', true);
     } catch (err) {
       showMsg('pushMsg', `Falha no aviso local: ${err.message}`, false);
     }
@@ -252,28 +296,77 @@ window.VoiceHub = (() => {
     if (!url || !/^https?:\/\//i.test(url)) return;
     try {
       const audio = new Audio(url);
-      audio.volume = 0.7;
+      audio.volume = 0.65;
       audio.play().catch(() => {});
     } catch {}
   }
 
-  function speak(text, agentMeta, force = false) {
-    if (!('speechSynthesis' in window)) return;
-    if (!force && (attentionMode === 'DORMINDO' || attentionMode === 'FOCO')) return;
-
-    const clean = stripMarkdown(text);
-    if (!clean) return;
+  // Fallback local diferenciado por gênero/pitch caso o TTS neural esteja indisponível
+  function speakBrowserFallback(clean, agentMeta) {
+    if (!('speechSynthesis' in window) || !clean) return;
     try {
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(clean.slice(0, 1200));
+      const vz = agentMeta?.voz_config || {};
+      const slug = agentMeta?.slug || 'jarvis';
+      const wantMale = vz.genero ? vz.genero === 'M' : slug !== 'athena';
+      const defaultPitch = { athena: 0.96, jarvis: 0.92, ratchet: 1.02, alfred: 0.85, poseidon: 0.72 }[slug] || 1.0;
+
+      const utter = new SpeechSynthesisUtterance(clean.slice(0, 1000));
       utter.lang = 'pt-BR';
-      const vel = Number(agentMeta?.voz_config?.velocidade || 1.0);
-      utter.rate = Math.min(1.45, Math.max(0.7, vel));
-      const voices = window.speechSynthesis.getVoices();
-      const ptVoice = voices.find((v) => /pt[-_]?br/i.test(v.lang));
-      if (ptVoice) utter.voice = ptVoice;
+      utter.rate = Math.min(1.4, Math.max(0.75, Number(vz.velocidade || 1.0)));
+      utter.pitch = Math.min(1.3, Math.max(0.6, Number(vz.pitch || defaultPitch)));
+
+      const voices = window.speechSynthesis.getVoices().filter((v) => /pt[-_]?br/i.test(v.lang));
+      if (voices.length) {
+        const maleRe = /antonio|daniel|fabio|felipe|donato|humberto|nicolau|julio|male|masculin|pt-br-x-ptd|pt-br-x-pte/i;
+        const femRe = /francisca|maria|luciana|thalita|vitoria|camila|female|feminin|pt-br-x-ptf|pt-br-x-afs/i;
+        const picked = voices.find((v) => (wantMale ? maleRe : femRe).test(v.name)) || voices[wantMale && voices.length > 1 ? 1 : 0];
+        if (picked) utter.voice = picked;
+      }
       window.speechSynthesis.speak(utter);
     } catch {}
+  }
+
+  // Motor Principal: Gemini Neural TTS (5 timbres distintos) -> Fallback local automático
+  async function speak(text, agentMeta, force = false) {
+    if (!force && (attentionMode === 'DORMINDO' || attentionMode === 'FOCO')) return;
+    const clean = stripMarkdown(text);
+    if (!clean) return;
+
+    stopSpeaking();
+
+    try {
+      const slug = agentMeta?.slug || 'jarvis';
+      const res = await callJarvisBrain({
+        acao: 'sintetizar_voz',
+        agente: slug,
+        texto: clean.slice(0, 900)
+      });
+
+      if (res?.audio_base64) {
+        const bytes = base64ToBytes(res.audio_base64);
+        const mime = String(res.mime_type || 'audio/L16;codec=pcm;rate=24000');
+        let blob;
+        if (/pcm|l16/i.test(mime)) {
+          const rateMatch = mime.match(/rate=(\d+)/i);
+          const rate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+          blob = pcmToWavBlob(bytes, rate);
+        } else {
+          blob = new Blob([bytes], { type: mime });
+        }
+
+        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = URL.createObjectURL(blob);
+        sharedAudio.src = lastBlobUrl;
+        sharedAudio.volume = 1.0;
+        await sharedAudio.play();
+        return;
+      }
+    } catch (err) {
+      console.warn('TTS Neural indisponível, usando fallback local:', err?.message || err);
+    }
+
+    speakBrowserFallback(clean, agentMeta);
   }
 
   function deliverResponse(agentMeta, text, originChannel = 'text', force = false) {
@@ -339,8 +432,9 @@ window.VoiceHub = (() => {
     const btn = document.getElementById('btnMicVoice');
     if (isListening && recognition) { recognition.stop(); return; }
 
+    unlockAudio();
+    stopSpeaking();
     requestNotifyPerm();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
     recognition = new SR();
     recognition.lang = 'pt-BR';
@@ -388,9 +482,9 @@ window.VoiceHub = (() => {
     refreshPushStatusUI();
     document.getElementById('btnMicVoice')?.addEventListener('click', toggleMic);
     document.getElementById('btnAttentionMode')?.addEventListener('click', cycleAttentionMode);
-    document.getElementById('btnTestLocal')?.addEventListener('click', testLocalNotification);
     document.getElementById('btnEnablePush')?.addEventListener('click', enablePushAlerts);
     document.getElementById('btnTestPush')?.addEventListener('click', testPushAlert);
+    document.getElementById('btnTestLocal')?.addEventListener('click', testLocalNotification);
     document.getElementById('handoffToast')?.addEventListener('click', (e) => {
       if (e.target.closest('.handoff-close')) return;
       if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
@@ -403,11 +497,14 @@ window.VoiceHub = (() => {
     cycleAttentionMode,
     enablePushAlerts,
     testPushAlert,
+    testLocalNotification,
     refreshPushStatusUI,
     requestNotifyPerm,
     notify,
     playChime,
     speak,
+    stopSpeaking,
+    unlockAudio,
     deliverResponse,
     showHandoffToast,
     closeHandoffToast,
