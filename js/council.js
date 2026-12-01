@@ -86,6 +86,7 @@ function buildMsgActionsEl(meta) {
   bar.className = 'msg-actions';
   if (meta.role === 'user') {
     bar.innerHTML = `
+      <button type="button" class="msg-act-btn" onclick="speakChatMsg('${mid}', this)">🔊 Ouvir</button>
       <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)">📋 Copiar</button>
       <button type="button" class="msg-act-btn" onclick="editChatMsg('${mid}')">✎ Editar</button>`;
   } else {
@@ -101,6 +102,19 @@ window.copyChatMsg = async (mid, btnEl) => {
   const item = chatMsgStore.get(mid);
   if (item) await copyToClipboard(item.text || '', btnEl);
 };
+window.speakChatMsg = async (mid, btnEl) => {
+  const item = chatMsgStore.get(mid);
+  if (!item || !item.text) return;
+  window.VoiceHub?.unlockAudio?.();
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ Gerando...'; }
+  try {
+    const meta = getAgentMeta(item.agentSlug || activeAgent);
+    await window.VoiceHub?.speak(item.text, meta, true);
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🔊 Ouvir'; }
+  }
+};
+
 
 window.shareChatMsg = async (mid, btnEl) => {
   const item = chatMsgStore.get(mid);
