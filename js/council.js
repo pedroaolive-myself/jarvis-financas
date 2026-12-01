@@ -86,11 +86,11 @@ function buildMsgActionsEl(meta) {
   bar.className = 'msg-actions';
   if (meta.role === 'user') {
     bar.innerHTML = `
-      <button type="button" class="msg-act-btn" onclick="speakChatMsg('${mid}', this)">🔊 Ouvir</button>
       <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)">📋 Copiar</button>
       <button type="button" class="msg-act-btn" onclick="editChatMsg('${mid}')">✎ Editar</button>`;
   } else {
     bar.innerHTML = `
+      <button type="button" class="msg-act-btn" onclick="speakChatMsg('${mid}', this)">🔊 Ouvir</button>
       <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)">📋 Copiar</button>
       <button type="button" class="msg-act-btn" onclick="shareChatMsg('${mid}', this)">↗ Compartilhar</button>
       ${meta.userText ? `<button type="button" class="msg-act-btn" onclick="retryChatMsg('${mid}')">↻ Tentar novamente</button>` : ''}`;
