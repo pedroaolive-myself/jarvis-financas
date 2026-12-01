@@ -1,1084 +1,664 @@
-// === HUB DO CONSELHO, CHAT MULTIAGENTE, PASTAS, AKÁSHICA & AÇÃO UI ===
-const chatMsgStore = new Map();
-let chatMsgSeq = 0;
-let pendingEditAuditId = null;
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
 
-function getAgentMeta(slug) {
-  if (slug === 'conselho') {
-    return {
-      slug: 'conselho',
-      nome: 'Conselho Completo',
-      acronimo: 'Deliberação Integrada dos 5 Agentes sob sua Soberania',
-      dominio: 'Pareceres individuais, teste de estresse e voto humano',
-      visual_config: { cor_primaria: '#d4af37', cor_glow: '#38bdf8', animacao: 'council_prism', avatar_2d_url: '' }
-    };
-  }
-  return agentesCache.find((a) => a.slug === slug)
-    || AGENT_FALLBACKS.find((a) => a.slug === slug)
-    || AGENT_FALLBACKS[0];
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-pulse-secret',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+const jsonRes = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+
+const brl = (v: number) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v || 0));
+
+function getBelemDateISO(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(now);
 }
 
-function getFolderKey(slug) { return `jarvis_folders_${slug}`; }
-
-function getAgentFolders(slug) {
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(getFolderKey(slug)) || '[]'); } catch {}
-  const fromDb = auditoriaCache
-    .filter((r) => r.agente_principal === slug && r.pasta)
-    .map((r) => r.pasta);
-  return Array.from(new Set(['Geral', activeFolder, ...saved, ...fromDb].filter(Boolean)));
+function getBelemHHMM(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Belem',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(now);
 }
 
-function renderFolderSelector() {
-  const sel = document.getElementById('chatFolderSelect');
-  if (!sel) return;
-  const folders = getAgentFolders(activeAgent);
-  if (!folders.includes(activeFolder)) activeFolder = 'Geral';
-  sel.innerHTML = folders.map((f) => `<option value="${esc(f)}" ${f === activeFolder ? 'selected' : ''}>📁 ${esc(f)}</option>`).join('');
+function brDate(iso: string | null | undefined): string {
+  return iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
 }
 
-function registerChatMsg(meta) {
-  const mid = `m_${++chatMsgSeq}`;
-  chatMsgStore.set(mid, meta);
-  return mid;
+function isWithinWindow(horaAtual: string, inicioRaw: string, fimRaw: string): boolean {
+  const ini = String(inicioRaw || '08:00').slice(0, 5);
+  const fim = String(fimRaw || '21:30').slice(0, 5);
+  return ini <= fim
+    ? horaAtual >= ini && horaAtual <= fim
+    : horaAtual >= ini || horaAtual <= fim;
 }
 
-function formatCouncilPlainText(c = {}) {
-  const parts = ['⚖️ DELIBERAÇÃO DO CONSELHO'];
-  if (c.parecer_jarvis) parts.push(`\n[J.A.R.V.I.S.]\n${c.parecer_jarvis}`);
-  if (c.parecer_ratchet) parts.push(`\n[R.A.T.C.H.E.T.]\n${c.parecer_ratchet}`);
-  if (c.parecer_alfred) parts.push(`\n[A.L.F.R.E.D.]\n${c.parecer_alfred}`);
-  if (c.athena_autorizou_poseidon && c.ataque_poseidon) parts.push(`\n[P.O.S.E.I.D.O.N.]\n${c.ataque_poseidon}`);
-  if (c.parecer_athena) parts.push(`\n[A.T.H.E.N.A.]\n${c.parecer_athena}`);
-  if (c.sintese_final) parts.push(`\n[SÍNTESE FINAL]\n${c.sintese_final}`);
-  return parts.join('\n');
-}
-
-async function copyToClipboard(text, btnEl) {
-  let ok = false;
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      ok = true;
+// Busca os avatares já salvos em agentes_conselho.visual_config.avatar_2d_url
+async function loadAgentIcons(admin: ReturnType<typeof createClient>): Promise<Record<string, string>> {
+  const { data } = await admin.from('agentes_conselho').select('slug, visual_config');
+  const map: Record<string, string> = {};
+  for (const row of data || []) {
+    const url = (row.visual_config as Record<string, unknown> | null)?.avatar_2d_url;
+    if (typeof url === 'string' && /^https?:\/\//i.test(url.trim())) {
+      map[String(row.slug)] = url.trim();
     }
-  } catch {}
-  if (!ok) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    try { ok = document.execCommand('copy'); } catch {}
-    ta.remove();
   }
-  if (btnEl && ok) {
-    const orig = btnEl.textContent;
-    btnEl.textContent = '✓ Copiado';
-    setTimeout(() => { btnEl.textContent = orig; }, 1400);
-  }
+  return map;
 }
 
-function buildMsgActionsEl(meta) {
-  const mid = registerChatMsg(meta);
-  const bar = document.createElement('div');
-  bar.className = 'msg-actions';
-  if (meta.role === 'user') {
-    bar.innerHTML = `
-      <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)">📋 Copiar</button>
-      <button type="button" class="msg-act-btn" onclick="editChatMsg('${mid}')">✎ Editar</button>`;
-  } else {
-    bar.innerHTML = `
-      <button type="button" class="msg-act-btn" onclick="speakChatMsg('${mid}', this)">🔊 Ouvir</button>
-      <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)">📋 Copiar</button>
-      <button type="button" class="msg-act-btn" onclick="shareChatMsg('${mid}', this)">↗ Compartilhar</button>
-      ${meta.userText ? `<button type="button" class="msg-act-btn" onclick="retryChatMsg('${mid}')">↻ Tentar novamente</button>` : ''}`;
-  }
-  return bar;
-}
+async function sendWebPushToUser(
+  admin: ReturnType<typeof createClient>,
+  usuarioId: string,
+  pushPayload: Record<string, unknown>,
+) {
+  const { data: subs } = await admin
+    .from('push_subscriptions')
+    .select('id, endpoint, p256dh, auth')
+    .eq('usuario_id', usuarioId)
+    .eq('ativa', true);
 
-window.copyChatMsg = async (mid, btnEl) => {
-  const item = chatMsgStore.get(mid);
-  if (item) await copyToClipboard(item.text || '', btnEl);
-};
-window.speakChatMsg = async (mid, btnEl) => {
-  const item = chatMsgStore.get(mid);
-  if (!item || !item.text) return;
-  window.VoiceHub?.unlockAudio?.();
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ Gerando...'; }
-  try {
-    const meta = getAgentMeta(item.agentSlug || activeAgent);
-    await window.VoiceHub?.speak(item.text, meta, true);
-  } finally {
-    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🔊 Ouvir'; }
-  }
-};
+  if (!subs?.length) return { enviados: 0, falhas: 0, ultimo_erro: null, sem_assinatura: true };
 
+  let enviados = 0;
+  let falhas = 0;
+  let ultimoErro: string | null = null;
 
-window.shareChatMsg = async (mid, btnEl) => {
-  const item = chatMsgStore.get(mid);
-  if (!item) return;
-  if (navigator.share) {
+  for (const s of subs) {
     try {
-      await navigator.share({ title: getAgentMeta(activeAgent).nome, text: item.text || '' });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
-  }
-  await copyToClipboard(item.text || '', btnEl);
-};
-
-window.retryChatMsg = async (mid) => {
-  const item = chatMsgStore.get(mid);
-  if (!item || !item.userText) return;
-  if (document.getElementById('btnChatSend')?.disabled) return;
-  if (item.auditId) {
-    const { error } = await db.from('auditoria_conselho').delete().eq('id', item.auditId);
-    if (error) return alert(`Erro ao apagar resposta anterior: ${error.message}`);
-    auditoriaCache = auditoriaCache.filter((r) => r.id !== item.auditId);
-    renderAuditoriaList();
-    renderStageSessions();
-  }
-  await loadChatSessionHistory();
-  await sendChatMessage(item.userText);
-};
-
-window.editChatMsg = (mid) => {
-  const item = chatMsgStore.get(mid);
-  if (!item) return;
-  pendingEditAuditId = item.auditId || null;
-  const input = document.getElementById('chatInput');
-  input.value = item.userText || item.text || '';
-  document.getElementById('editMsgBanner')?.classList.remove('hidden');
-  input.focus();
-  input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-};
-
-function clearEditState() {
-  pendingEditAuditId = null;
-  document.getElementById('editMsgBanner')?.classList.add('hidden');
-}
-
-window.cancelEditChatMsg = () => {
-  clearEditState();
-  document.getElementById('chatInput').value = '';
-};
-
-// === EXECUTOR DE AÇÕES DE INTERFACE (acao_ui) & FILA DE DISPOSITIVOS ===
-async function handleUiAction(acao, originAgentMeta, fullReplyText) {
-  if (!acao || !acao.tipo) return;
-  const color = originAgentMeta?.visual_config?.cor_primaria || '#2563eb';
-  const toastText = acao.resumo_handoff || fullReplyText || 'Ação executada.';
-
-  if (acao.tipo === 'REDIRECIONAR_SESSAO' && acao.agente_destino) {
-    const dest = acao.agente_destino;
-    const perms = getMyPerms();
-    if (dest !== 'conselho' && perms[dest] === false) return;
-
-    activeAgent = dest;
-    localStorage.setItem('jarvis_active_agent', dest);
-    if (acao.pasta) {
-      activeFolder = acao.pasta;
-      localStorage.setItem('jarvis_active_folder', activeFolder);
-    }
-    if (acao.sessao_tag === 'nova') {
-      rotateSessionTag(dest);
-    } else if (acao.sessao_tag) {
-      localStorage.setItem(`jarvis_sess_${dest}`, acao.sessao_tag);
-    }
-
-    renderAgentHub();
-    await loadChatSessionHistory();
-    window.VoiceHub?.showHandoffToast(`↗ ${originAgentMeta.nome} → ${getAgentMeta(dest).nome}`, fullReplyText || toastText, color);
-  } else if (acao.tipo === 'ABRIR_ABA' && acao.aba) {
-    switchTab(acao.aba);
-    window.VoiceHub?.showHandoffToast(`⚡ ${originAgentMeta.nome}`, toastText, color);
-  } else if (acao.tipo === 'SIMULAR_INVESTIMENTO') {
-    if (typeof acao.aporte_mensal === 'number') document.getElementById('simAporte').value = acao.aporte_mensal.toFixed(2);
-    if (acao.meses && [6, 12, 24].includes(acao.meses)) document.getElementById('simMeses').value = String(acao.meses);
-    switchTab('invest');
-    renderInvestDashboard();
-    window.VoiceHub?.showHandoffToast(`📈 ${originAgentMeta.nome}`, toastText, color);
-  }
-}
-
-window.decidirComandoDispositivo = async (cmdId, novoStatus, btnEl) => {
-  const { error } = await db.from('fila_comandos').update({ status: novoStatus }).eq('id', cmdId);
-  if (error) return alert(`Erro: ${error.message}`);
-  const wrap = btnEl?.closest('.cmd-card');
-  if (wrap) {
-    wrap.innerHTML = novoStatus === 'PENDENTE'
-      ? '<strong style="color:var(--ok)">✓ Autorizado — aguardando execução pelo dispositivo.</strong>'
-      : '<span style="color:var(--muted)">✕ Comando cancelado por você.</span>';
-  }
-};
-
-function renderAgentHub() {
-  const perms = getMyPerms();
-  const box = document.getElementById('agentSelector');
-  if (!box) return;
-
-  const list = (agentesCache.length ? agentesCache : AGENT_FALLBACKS)
-    .filter((a) => perms[a.slug] !== false);
-
-  const rankLabel = { 1: 'Presidência', 2: '2º Patrimônio', 3: '3º Saúde', 4: '4º Técnico/Seg.', 5: 'Sob Tutela' };
-  const rankBadge = { 1: 'b-warn', 2: 'b-ok', 3: 'b-free', 4: 'b-free', 5: 'b-danger' };
-
-  let html = list.map((a) => {
-    const vc = a.visual_config || {};
-    const prim = safeColor(vc.cor_primaria, '#0ea5e9');
-    const glow = safeColor(vc.cor_glow, '#38bdf8');
-    const isAct = activeAgent === a.slug;
-    const isTopFull = a.slug === 'athena';
-    const bCls = rankBadge[a.nivel_desempate] || 'b-free';
-    const bTxt = rankLabel[a.nivel_desempate] || 'Ativo';
-    const bgStyle = isTopFull ? `;background:${tintBg(prim, 0.16)}` : '';
-    return `
-      <button type="button" class="agent-pill ${isTopFull ? 'agent-pill-full' : ''} ${isAct ? 'active' : ''}"
-        style="border-left-color:${prim};--pill-color:${prim};--pill-glow:${glow}${bgStyle}"
-        onclick="selectAgent('${esc(a.slug)}')">
-        <strong>${esc(a.nome)} <span class="badge ${bCls}">${bTxt}</span></strong>
-        <span class="hint">${esc(a.dominio)}</span>
-      </button>`;
-  }).join('');
-
-  if (perms.athena !== false) {
-    const isCons = activeAgent === 'conselho';
-    html += `
-      <button type="button" class="agent-pill agent-pill-full ${isCons ? 'active' : ''}"
-        style="border-left-color:#d4af37;--pill-color:#d4af37;--pill-glow:#38bdf8"
-        onclick="selectAgent('conselho')">
-        <strong>⚖️ Convocar Conselho Completo <span class="badge b-warn">5 IAs + Seu Voto</span></strong>
-        <span class="hint">Pareceres separados de J.A.R.V.I.S., R.A.T.C.H.E.T., A.L.F.R.E.D., P.O.S.E.I.D.O.N. e síntese de A.T.H.E.N.A.</span>
-      </button>`;
-  }
-
-  box.innerHTML = html;
-
-  const meta = getAgentMeta(activeAgent);
-  const vc = meta.visual_config || {};
-  const prim = safeColor(vc.cor_primaria, '#0ea5e9');
-  const glow = safeColor(vc.cor_glow, '#38bdf8');
-  const anim = vc.animacao || 'pulse_ring';
-
-  document.documentElement.style.setProperty('--agent-primary', prim);
-  document.documentElement.style.setProperty('--agent-glow', glow);
-
-  const stage = document.getElementById('iaStageCard');
-  if (stage) stage.className = `card ia-stage anim-${anim}`;
-
-  const av = document.getElementById('stageAvatar');
-  if (av) {
-    if (vc.avatar_2d_url && /^https?:\/\//i.test(vc.avatar_2d_url)) {
-      av.innerHTML = `<img src="${esc(vc.avatar_2d_url)}" alt="${esc(meta.nome)}" />`;
-    } else {
-      av.textContent = activeAgent === 'conselho' ? '⚖️' : (meta.nome || 'I').charAt(0).toUpperCase();
-    }
-  }
-
-  document.getElementById('stageTitle').textContent = meta.nome || activeAgent.toUpperCase();
-  document.getElementById('stageSubtitle').textContent = meta.dominio || '';
-  document.getElementById('agentStatusNote').textContent = meta.acronimo ? `${meta.nome} — ${meta.acronimo}.` : '';
-
-  const chips = AGENT_CHIPS[activeAgent] || [];
-  document.getElementById('stageChips').innerHTML = chips
-    .map((c, idx) => `<button type="button" class="chip" onclick="runAgentChip(${idx})">${esc(c.label)}</button>`)
-    .join('');
-
-  document.getElementById('chatInput').placeholder = AGENT_PLACEHOLDERS[activeAgent] || 'Digite sua mensagem...';
-  document.getElementById('btnChatSend').textContent = activeAgent === 'conselho'
-    ? 'Convocar Conselho Completo'
-    : `Enviar para ${meta.nome}`;
-
-  document.getElementById('poseidonForceWrap').classList.toggle('hidden', activeAgent !== 'conselho');
-  document.getElementById('analiticoWrap')?.classList.toggle('hidden', !['athena', 'ratchet'].includes(activeAgent));
-  document.getElementById('chatBuscaWrap').classList.toggle('hidden', activeAgent === 'conselho');
-
-  const radarCard = document.getElementById('radarGlobalCard');
-  if (radarCard) radarCard.classList.toggle('hidden', activeAgent !== 'jarvis' || perms.jarvis === false);
-
-  renderFolderSelector();
-  renderStageSessions();
-}
-
-function closeStageMenu() {
-  document.getElementById('stageMenuPanel')?.classList.add('hidden');
-  document.getElementById('btnStageMenu')?.classList.remove('open');
-}
-
-function renderStageSessions() {
-  const box = document.getElementById('stageSessionsList');
-  if (!box) return;
-  const currentTag = getSessionTag(activeAgent);
-  const grouped = new Map();
-
-  auditoriaCache
-    .filter((r) => r.agente_principal === activeAgent)
-    .forEach((r) => {
-      const tag = r.sessao_tag || 'padrao';
-      if (!grouped.has(tag)) grouped.set(tag, []);
-      grouped.get(tag).push(r);
-    });
-
-  if (!grouped.size) {
-    box.innerHTML = '<div class="item-sub" style="margin:0">Nenhuma conversa salva ainda com este agente.</div>';
-    return;
-  }
-
-  const sessions = Array.from(grouped.entries()).map(([tag, rows]) => {
-    const firstMsg = String(rows[rows.length - 1]?.mensagem_usuario || 'Conversa sem título')
-      .replace(/^\s*\[(?:analitico|analítico|ciencia|ciência)\]\s*/i, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const title = firstMsg.length > 42 ? firstMsg.slice(0, 42) + '…' : firstMsg;
-    const pasta = rows[0]?.pasta || 'Geral';
-    return { tag, title, pasta, lastDate: rows[0]?.criado_em, count: rows.length };
-  });
-
-  box.innerHTML = sessions.map((s) => `
-    <button type="button" class="session-item ${s.tag === currentTag ? 'active' : ''}" onclick="selectSessionTag('${esc(s.tag)}', '${esc(s.pasta)}')">
-      <span class="session-title">[${esc(s.pasta)}] ${esc(s.title)}</span>
-      <span class="session-meta">${s.count}x · ${brDateTime(s.lastDate)}</span>
-    </button>`).join('');
-}
-
-window.selectSessionTag = async (tag, pasta) => {
-  clearEditState();
-  localStorage.setItem(`jarvis_sess_${activeAgent}`, tag);
-  if (pasta) {
-    activeFolder = pasta;
-    localStorage.setItem('jarvis_active_folder', activeFolder);
-    renderFolderSelector();
-  }
-  await loadChatSessionHistory();
-  renderStageSessions();
-  closeStageMenu();
-};
-
-window.selectAgent = async (slug) => {
-  clearEditState();
-  activeAgent = slug;
-  localStorage.setItem('jarvis_active_agent', slug);
-  closeStageMenu();
-  renderAgentHub();
-  await loadChatSessionHistory();
-};
-
-window.runAgentChip = (idx) => {
-  const chip = (AGENT_CHIPS[activeAgent] || [])[idx];
-  closeStageMenu();
-  if (chip) sendChatMessage(chip.msg, { originChannel: 'text' });
-};
-
-function appendChat(role, html, actionMeta = null) {
-  const box = document.getElementById('chatHistory');
-  const wrap = document.createElement('div');
-  wrap.className = `msg-wrap ${role}`;
-  const bubble = document.createElement('div');
-  bubble.className = `bubble ${role}`;
-  bubble.innerHTML = html;
-  wrap.appendChild(bubble);
-  if (actionMeta) wrap.appendChild(buildMsgActionsEl(actionMeta));
-  box.appendChild(wrap);
-  box.scrollTop = box.scrollHeight;
-  return { wrap, bubble };
-}
-
-function buildCouncilHtml(conselho, auditoriaId, decisaoAtual = 'PENDENTE', notaAtual = '') {
-  const c = conselho || {};
-  const statusBadge = {
-    PENDENTE: ['b-warn', 'Aguardando seu voto'],
-    APROVADA: ['b-ok', 'Aprovada por você'],
-    REJEITADA: ['b-danger', 'Rejeitada por você'],
-    MODIFICADA: ['b-free', 'Modificada por você']
-  }[decisaoAtual] || ['b-warn', decisaoAtual];
-
-  const empTxt = c.houve_empate
-    ? `<span class="badge b-warn">Desempate: ${esc(c.desempate_por || 'A.T.H.E.N.A.')}</span>`
-    : '';
-
-  const poseidonBlock = c.athena_autorizou_poseidon && c.ataque_poseidon
-    ? `<div class="opinion-box" style="border-left-color:#ef4444"><div class="opinion-label" style="color:#ef4444"><span>🔱 P.O.S.E.I.D.O.N. (Autorizado)</span><span class="badge b-danger">Red Team</span></div><div>${formatAiText(c.ataque_poseidon)}</div></div>`
-    : `<div class="opinion-box" style="border-left-color:#64748b"><div class="opinion-label" style="color:var(--muted)"><span>🔱 P.O.S.E.I.D.O.N. Retido</span></div><div class="item-sub" style="margin:0">${formatAiText(c.motivo_poseidon || 'Sem necessidade de atrito adversarial.')}</div></div>`;
-
-  const voteControls = auditoriaId
-    ? `<div class="vote-bar"><button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','APROVADA')">✓ Aprovar</button><button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','MODIFICADA')">✎ Modificar</button><button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${esc(auditoriaId)}','REJEITADA')">✕ Rejeitar</button></div>`
-    : '';
-
-  return `
-    <div class="council-card">
-      <div class="council-head"><strong>⚖️ Deliberação do Conselho</strong><div class="actions-row">${empTxt}<span class="badge ${statusBadge[0]}">${statusBadge[1]}</span></div></div>
-      <div class="opinion-box" style="border-left-color:#10b981"><div class="opinion-label" style="color:#10b981"><span>J.A.R.V.I.S. · Material & Caixa</span></div><div>${formatAiText(c.parecer_jarvis || 'Sem parecer.')}</div></div>
-      <div class="opinion-box" style="border-left-color:#06b6d4"><div class="opinion-label" style="color:#06b6d4"><span>🩺 R.A.T.C.H.E.T. · Saúde & Bem-Estar</span></div><div>${formatAiText(c.parecer_ratchet || 'Sem impacto clínico relevante.')}</div></div>
-      <div class="opinion-box" style="border-left-color:#cbd5e1"><div class="opinion-label" style="color:#cbd5e1"><span>A.L.F.R.E.D. · Técnico & Segurança</span></div><div>${formatAiText(c.parecer_alfred || 'Sem parecer.')}</div></div>
-      ${poseidonBlock}
-      <div class="opinion-box" style="border-left-color:#2563eb"><div class="opinion-label" style="color:#60a5fa"><span>🦉 A.T.H.E.N.A. · Presidência</span></div><div>${formatAiText(c.parecer_athena || 'Sem parecer.')}</div></div>
-      <div class="synthesis-box">
-        <div class="opinion-label" style="color:#d4af37"><span>Síntese Final para Decisão Soberana</span></div>
-        <div>${formatAiText(c.sintese_final || '')}</div>
-        ${c.pergunta_consentimento ? `<div class="item-sub" style="margin-top:5px;color:var(--text)"><strong>${formatAiText(c.pergunta_consentimento)}</strong></div>` : ''}
-        ${notaAtual ? `<div class="item-sub" style="margin-top:5px"><em>Sua nota:</em> ${esc(notaAtual)}</div>` : ''}
-        ${voteControls}
-      </div>
-    </div>`;
-}
-
-window.registrarDecisaoHumana = async (auditId, decisao) => {
-  let nota = null;
-  if (decisao === 'MODIFICADA' || decisao === 'REJEITADA') {
-    const resPrompt = prompt(`Motivo/ajuste da decisão (${decisao})? (opcional)`, '');
-    if (resPrompt === null) return;
-    nota = resPrompt.trim() || null;
-  }
-  const { error } = await db
-    .from('auditoria_conselho')
-    .update({ decisao_humana: decisao, nota_humana: nota, decidido_em: new Date().toISOString() })
-    .eq('id', auditId);
-  if (error) return alert(`Erro: ${error.message}`);
-
-  const row = auditoriaCache.find((a) => a.id === auditId);
-  if (row) { row.decisao_humana = decisao; row.nota_humana = nota; row.decidido_em = new Date().toISOString(); }
-  await loadChatSessionHistory();
-  renderAuditoriaList();
-};
-
-async function loadChatSessionHistory() {
-  const box = document.getElementById('chatHistory');
-  if (!box) return;
-  chatMsgStore.clear();
-  const sessTag = getSessionTag(activeAgent);
-  let rows = auditoriaCache
-    .filter((r) => r.agente_principal === activeAgent && r.sessao_tag === sessTag)
-    .slice(0, 15)
-    .reverse();
-
-  // Fallback para sessões antigas redirecionadas pela A.T.H.E.N.A. fora das últimas 120 trocas
-  if (!rows.length && currentProfile && sessTag !== 'padrao') {
-    const { data: oldRows } = await db
-      .from('auditoria_conselho')
-      .select('*')
-      .eq('usuario_id', currentProfile.id)
-      .eq('agente_principal', activeAgent)
-      .eq('sessao_tag', sessTag)
-      .order('criado_em', { ascending: true })
-      .limit(20);
-    if (Array.isArray(oldRows) && oldRows.length) rows = oldRows;
-  }
-
-  box.innerHTML = '';
-  if (!rows.length) {
-    const meta = getAgentMeta(activeAgent);
-    const saudacao = activeAgent === 'conselho'
-      ? 'Conselho pronto para deliberação. Apresente o dilema para receber os pareceres e exercer seu voto soberano.'
-      : `${meta.nome} conectado(a) na pasta "${activeFolder}". Código de Conduta ativo e memória contínua pronta.`;
-    appendChat('ai', esc(saudacao));
-    return;
-  }
-
-  rows.forEach((r) => {
-    const uText = String(r.mensagem_usuario || '');
-    appendChat('user', esc(uText), { role: 'user', auditId: r.id, text: uText, userText: uText });
-    if (r.modo === 'CONSELHO' && r.pareceres_json) {
-      appendChat('ai', buildCouncilHtml(r.pareceres_json, r.id, r.decisao_humana, r.nota_humana || ''),
-        { role: 'ai', auditId: r.id, text: formatCouncilPlainText(r.pareceres_json), userText: uText });
-    } else {
-      const aiText = String(r.resposta_sintese || '');
-      appendChat('ai', formatAiText(aiText), { role: 'ai', auditId: r.id, text: aiText, userText: uText });
-    }
-  });
-}
-
-async function sendChatMessage(mensagem, opts = {}) {
-  const texto = String(mensagem || '').trim();
-  if (!texto) return;
-  const originChannel = opts.originChannel || 'text';
-  const btn = document.getElementById('btnChatSend');
-  const sessTag = getSessionTag(activeAgent);
-  const originMeta = getAgentMeta(activeAgent);
-
-  const userMsg = appendChat('user', esc(texto));
-  const isConselho = activeAgent === 'conselho';
-  const aiMsg = appendChat('ai', isConselho
-    ? '<em>Convocando os 5 agentes sob o Código de Conduta...</em>'
-    : `<em>Consultando ${esc(originMeta.nome)}...</em>`);
-
-  btn.disabled = true;
-  try {
-    if (isConselho) {
-      const convocarPoseidon = document.getElementById('chatForcePoseidon').checked;
-      const res = await callJarvisBrain({
-        acao: 'conselho', mensagem: texto, sessao_tag: sessTag, pasta: activeFolder, convocar_poseidon: convocarPoseidon
-      });
-      aiMsg.bubble.innerHTML = buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', '');
-      userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
-      aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: formatCouncilPlainText(res.conselho), userText: texto }));
-      auditoriaCache.unshift({
-        id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'CONSELHO',
-        agente_principal: 'conselho', pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
-        resposta_sintese: res.conselho?.sintese_final || '', pareceres_json: res.conselho,
-        poseidon_acionado: Boolean(res.conselho?.athena_autorizou_poseidon),
-        desempate_por: res.conselho?.desempate_por || null, decisao_humana: 'PENDENTE',
-        nota_humana: null, modelo_utilizado: res.modelo_utilizado || '', criado_em: new Date().toISOString()
-      });
-      window.VoiceHub?.deliverResponse(originMeta, res.conselho?.sintese_final || '', originChannel);
-    } else {
-      const usarBusca = document.getElementById('chatBusca').checked;
-      const modoAnalitico = ['athena', 'ratchet'].includes(activeAgent) && document.getElementById('chatAnalitico')?.checked === true;
-      const res = await callJarvisBrain({
-        acao: 'consultar', agente: activeAgent, mensagem: texto, pasta: activeFolder,
-        sessao_tag: sessTag, usar_busca: usarBusca, modo_analitico: modoAnalitico, modo_voz: originChannel === 'voice'
-      });
-      const aiText = res.resposta || 'Sem resposta.';
-      let extraCmdHtml = '';
-      if (res.acao_ui?.tipo === 'COMANDO_ENFILEIRADO' && res.acao_ui.comando_id) {
-        extraCmdHtml = `
-          <div class="cmd-card">
-            <strong>⚡ Ação proposta para ${esc(res.acao_ui.alvo_dispositivo)}:</strong> ${esc(res.acao_ui.comando_nome)}<br>
-            <span class="item-sub">${esc(res.acao_ui.resumo_handoff || '')}</span>
-            <div class="vote-bar">
-              <button type="button" class="btn-ok" onclick="decidirComandoDispositivo('${esc(res.acao_ui.comando_id)}','PENDENTE',this)">✓ Autorizar</button>
-              <button type="button" class="btn-danger" onclick="decidirComandoDispositivo('${esc(res.acao_ui.comando_id)}','CANCELADO',this)">✕ Cancelar</button>
-            </div>
-          </div>`;
-      }
-
-      aiMsg.bubble.innerHTML = formatAiText(aiText) + extraCmdHtml + renderSourcesHtml(res.fontes);
-      userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
-      aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, text: aiText, userText: texto }));
-      auditoriaCache.unshift({
-        id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'INDIVIDUAL',
-        agente_principal: activeAgent, pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
-        resposta_sintese: aiText, pareceres_json: null, poseidon_acionado: activeAgent === 'poseidon',
-        desempate_por: null, decisao_humana: 'INFORMATIVO', nota_humana: null,
-        modelo_utilizado: res.modelo_utilizado || '', criado_em: new Date().toISOString()
-      });
-
-      window.VoiceHub?.deliverResponse(originMeta, aiText, originChannel);
-      if (res.acao_ui && res.acao_ui.tipo !== 'COMANDO_ENFILEIRADO') {
-        await handleUiAction(res.acao_ui, originMeta, aiText);
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        JSON.stringify(pushPayload),
+        { TTL: 3600, urgency: 'high' },
+      );
+      enviados++;
+      await admin
+        .from('push_subscriptions')
+        .update({ ultimo_envio_em: new Date().toISOString() })
+        .eq('id', s.id);
+    } catch (err: unknown) {
+      falhas++;
+      const e = err as { statusCode?: number; body?: string; message?: string };
+      ultimoErro = `[${e?.statusCode || 'ERR'}] ${e?.body || e?.message || String(err)}`.slice(0, 220);
+      if (e?.statusCode === 404 || e?.statusCode === 410) {
+        await admin.from('push_subscriptions').update({ ativa: false }).eq('id', s.id);
       }
     }
-    renderAuditoriaList();
-    renderStageSessions();
-  } catch (err) {
-    aiMsg.bubble.innerHTML = `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`;
-    userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: null, text: texto, userText: texto }));
-    aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: null, text: err.message, userText: texto }));
-  } finally {
-    btn.disabled = false;
-    const box = document.getElementById('chatHistory');
-    if (box) box.scrollTop = box.scrollHeight;
   }
+
+  return { enviados, falhas, ultimo_erro: ultimoErro, sem_assinatura: false };
 }
 
-window.quickAsk = (pergunta) => sendChatMessage(pergunta, { originChannel: 'text' });
-
-// === ANEXO RÁPIDO NA BIBLIOTECA AKÁSHICA (DRIVE -> APPS SCRIPT -> SUPABASE) ===
-function readFileBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
-    reader.onerror = () => reject(new Error('Falha ao ler arquivo.'));
-    reader.readAsDataURL(file);
-  });
+interface FinancialCandidate {
+  chave_evento: string;
+  titulo: string;
+  corpo: string;
+  prioridade: 'NORMAL' | 'ALTA' | 'URGENTE';
+  tag: string;
+  requer_investimentos: boolean;
+  responsavel_id?: string | null;
+  payload_acao: Record<string, unknown>;
+  actions: Array<{ action: string; title: string }>;
 }
 
-async function handleAkashicAttach(file) {
-  if (!file) return;
-  if (file.size > 4.5 * 1024 * 1024) {
-    window.VoiceHub?.showHandoffToast('Arquivo acima de 4,5 MB', 'Para arquivos grandes, coloque direto na pasta Biblioteca_Akashica do Google Drive (sincronização automática).', '#f59e0b');
-    return;
+// === SENTINELAS FINANCEIRAS DO J.A.R.V.I.S. (TÍTULOS LIMPOS + AVATAR) ===
+async function runFinancialSentinels(
+  admin: ReturnType<typeof createClient>,
+  pulseUrl: string,
+  agentIcons: Record<string, string>,
+  now: Date,
+  horaLocal: string,
+  ignorarJanela = false,
+) {
+  if (!ignorarJanela && !isWithinWindow(horaLocal, '08:30', '20:30')) {
+    return { fin_enviadas: 0, fin_adiadas: 0, fin_fora_janela: true };
   }
-  const sessTag = getSessionTag(activeAgent);
-  const loading = appendChat('ai', `<em>📎 Enviando "${esc(file.name)}" para o Google Drive (${esc(activeFolder)}) e indexando na Biblioteca Akáshica...</em>`);
-  try {
-    const b64 = await readFileBase64(file);
-    const res = await callJarvisBrain({
-      acao: 'anexar_akashica',
-      agente: activeAgent === 'conselho' ? 'athena' : activeAgent,
-      pasta: activeFolder,
-      sessao_tag: sessTag,
-      nome_arquivo: file.name,
-      mime_type: file.type || 'application/octet-stream',
-      arquivo_base64: b64
+
+  const hojeISO = getBelemDateISO(now);
+  const mesAtual = hojeISO.slice(0, 7);
+
+  const [usersRes, radarRes, saldosRes, metasRes] = await Promise.all([
+    admin.from('usuarios').select('id, nome, estado_atencao, permissoes_modulos'),
+    admin.from('vw_radar_vencimentos').select('*').eq('pago_mes', false),
+    admin.from('vw_saldos_e_limites').select('*'),
+    admin.from('vw_painel_metas_mes').select('*'),
+  ]);
+
+  const usuarios = (usersRes.data || []) as Array<{
+    id: string;
+    nome: string;
+    estado_atencao: string;
+    permissoes_modulos?: Record<string, boolean> | null;
+  }>;
+  const saldos = (saldosRes.data || []) as Array<Record<string, unknown>>;
+  const radar = (radarRes.data || []) as Array<Record<string, unknown>>;
+  const metas = (metasRes.data || []) as Array<Record<string, unknown>>;
+
+  // Caixa livre estrito em CONTA (nunca mistura VA)
+  const contas = saldos.filter((c) => c.tipo === 'CONTA');
+  const caixaLivreConta = contas.reduce((s, c) => s + Number(c.saldo_disponivel || 0), 0);
+  const fallbackContaId = (contas[0]?.id as string | undefined) || null;
+
+  const candidatos: FinancialCandidate[] = [];
+
+  // SENTINELA 1: VENCIMENTOS E FATURAS
+  for (const r of radar) {
+    const st = String(r.status_vencimento || '');
+    if (!['ATRASADO', 'ALERTA'].includes(st)) continue;
+
+    const dias = Number(r.dias_restantes ?? 99);
+    const val = Number(r.valor_previsto || 0);
+    const urgente = st === 'ATRASADO' || dias <= 0;
+    const faltaCaixa = dias <= 2 && caixaLivreConta < val;
+
+    const prazoTxt = st === 'ATRASADO'
+      ? `atrasado há ${Math.abs(dias)}d`
+      : dias === 0 ? 'vence HOJE' : `vence em ${dias}d (${brDate(String(r.data_vencimento))})`;
+
+    const avisoCaixa = faltaCaixa
+      ? ` ⚠️ Caixa em CONTA (${brl(caixaLivreConta)}) abaixo do valor.`
+      : '';
+
+    const isFixoExato = r.origem_tipo === 'CUSTO_FIXO' && r.valor_exato === true;
+
+    candidatos.push({
+      chave_evento: `fin:venc:${r.origem_tipo}:${r.origem_id}:${hojeISO}`,
+      titulo: urgente ? `🚨 ${String(r.titulo)}` : String(r.titulo),
+      corpo: `${brl(val)} — ${prazoTxt}.${avisoCaixa}`,
+      prioridade: urgente || faltaCaixa ? 'URGENTE' : 'NORMAL',
+      tag: `jarvis-venc-${String(r.origem_id)}`,
+      requer_investimentos: false,
+      responsavel_id: (r.responsavel_id as string | null) || null,
+      payload_acao: isFixoExato
+        ? {
+            tipo_acao: 'PAGAR_FIXO',
+            compromisso_id: r.origem_id,
+            valor_pago: val,
+            carteira_id: r.carteira_padrao ? null : fallbackContaId,
+          }
+        : { tipo_acao: 'CIENTE_FINANCEIRO', origem_id: r.origem_id },
+      actions: isFixoExato
+        ? [{ action: 'confirmar', title: '✅ Já paguei' }, { action: 'adiar', title: '⏰ +3h' }]
+        : [{ action: 'confirmar', title: '✓ Ciente' }, { action: 'adiar', title: '⏰ +3h' }],
     });
-    loading.bubble.innerHTML = formatAiText(res.registro_chat || 'Anexo salvo no Drive e indexado.') +
-      (res.drive_url ? `<div class="sources-wrap"><a class="source-link" href="${esc(res.drive_url)}" target="_blank" rel="noopener">📁 Abrir no Google Drive</a></div>` : '');
-    auditoriaCache.unshift({
-      id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'INDIVIDUAL',
-      agente_principal: activeAgent === 'conselho' ? 'athena' : activeAgent,
-      pasta: activeFolder, sessao_tag: sessTag,
-      mensagem_usuario: `📎 Anexou "${res.nome_arquivo || file.name}" na pasta "${activeFolder}"`,
-      resposta_sintese: res.registro_chat || '', pareceres_json: null,
-      poseidon_acionado: false, desempate_por: null, decisao_humana: 'INFORMATIVO',
-      nota_humana: null, modelo_utilizado: 'akashic-drive-bridge', criado_em: new Date().toISOString()
+  }
+
+  // SENTINELA 2: METAS E RITMO DO MÊS (IGNORA USO LIVRE SEM CULPA)
+  for (const m of metas) {
+    const st = String(m.status_alerta || '');
+    if (m.uso_livre_sem_culpa === true) continue;
+    if (!['AMARELO', 'VERMELHO'].includes(st)) continue;
+
+    const cat = String(m.categoria || 'Categoria');
+    const pct = Math.round(Number(m.pct_consumido || 0));
+    const gasto = Number(m.gasto_atual || 0);
+    const teto = Number(m.teto_mensal || 0);
+    const resta = Number(m.saldo_restante || 0);
+
+    candidatos.push({
+      chave_evento: `fin:meta:${mesAtual}:${cat.toLowerCase()}:${st}`,
+      titulo: st === 'VERMELHO' ? `🔴 Teto de ${cat} (${pct}%)` : `🟡 ${cat} em ${pct}% do teto`,
+      corpo: `${brl(gasto)} de ${brl(teto)}. ${resta > 0 ? `Resta ${brl(resta)} no mês.` : 'Limite mensal atingido.'}`,
+      prioridade: st === 'VERMELHO' ? 'ALTA' : 'NORMAL',
+      tag: `jarvis-meta-${cat.toLowerCase()}`,
+      requer_investimentos: false,
+      payload_acao: { tipo_acao: 'CIENTE_FINANCEIRO', categoria: cat },
+      actions: [{ action: 'confirmar', title: '✓ Ciente' }, { action: 'adiar', title: '⏰ +3h' }],
     });
-    renderStageSessions();
-    renderAuditoriaList();
-  } catch (err) {
-    loading.bubble.innerHTML = `<span style="color:var(--danger)">Erro ao anexar: ${esc(err.message)}</span>`;
   }
-}
 
-// === RADAR GLOBAL DE OPORTUNIDADES ===
-function renderPrioridades(list) {
-  const box = document.getElementById('prioList');
-  if (!box) return;
-  if (!list.length) {
-    box.innerHTML = '<p class="item-sub hint" style="margin:0">Use o formulário abaixo para varrer oportunidades (itens de <code>mapa_prioridades</code> também aparecem aqui).</p>';
-    return;
-  }
-  box.innerHTML = list.map((p) => `
-    <div class="list-item">
-      <div>
-        <div class="item-title">#${p.prioridade ?? '-'} ${esc(p.titulo || p.nome || p.item || 'Prioridade')} <span class="badge b-free">${esc(p.alcance || 'BRASIL')}</span></div>
-        <div class="item-sub">Status: ${esc(p.status || '-')} ${p.ultimo_estudo_em ? '· Último estudo: ' + brDate(p.ultimo_estudo_em) : ''}</div>
-      </div>
-      <button class="btn-ok" onclick="varrerPrioridade('${p.id}')">Varrer</button>
-    </div>`).join('');
-}
+  // SENTINELA 3: VIRADA DE TAXAS PROMOCIONAIS & TETO POR CPF
+  for (const w of saldos) {
+    if (!['RESERVA', 'INVESTIMENTO'].includes(String(w.tipo || ''))) continue;
 
-window.varrerPrioridade = async (id) => {
-  const resBox = document.getElementById('radarResult');
-  resBox.innerHTML = '<div class="bubble ai"><em>Varrendo mercado e cruzando com seu caixa...</em></div>';
-  try {
-    const res = await callJarvisBrain({ acao: 'radar_oportunidade', prioridade_id: id });
-    resBox.innerHTML = `<div class="bubble ai">${formatAiText(res.resposta)}${renderSourcesHtml(res.fontes)}</div>`;
-  } catch (err) {
-    resBox.innerHTML = `<div class="msg msg-err">Erro no radar: ${esc(err.message)}</div>`;
-  }
-};
+    const diasFim = w.dias_para_fim_taxa != null ? Number(w.dias_para_fim_taxa) : null;
+    if (diasFim !== null && diasFim <= 31) {
+      const marco = diasFim < 0 ? 'encerrada'
+        : diasFim <= 1 ? '1d'
+        : diasFim <= 3 ? '3d'
+        : diasFim <= 7 ? '7d'
+        : diasFim <= 15 ? '15d'
+        : '31d';
 
-// === GOVERNANÇA: CÓDIGO DE CONDUTA, AGENTES & AUDITORIA ===
-function renderCodigoConduta() {
-  const box = document.getElementById('codigoCondutaList');
-  if (!box) return;
-  if (!codigoCondutaCache.length) { box.innerHTML = '<p class="item-sub">Nenhuma cláusula cadastrada ainda.</p>'; return; }
-  box.innerHTML = codigoCondutaCache.map((c) => `
-    <div class="list-item" style="align-items:flex-start;opacity:${c.ativa === false ? '0.55' : '1'}">
-      <div>
-        <div class="item-title">#${c.ordem} ${esc(c.titulo)} <span class="badge b-free">${esc(c.escopo)}</span> ${c.petrea ? '<span class="badge b-warn">Pétrea</span>' : ''} ${c.ativa === false ? '<span class="badge b-danger">Inativa</span>' : ''}</div>
-        <div class="item-sub">${esc(c.clausula)}</div>
-      </div>
-      <div class="actions-row" style="flex-shrink:0">
-        <button type="button" class="btn-info" onclick="openEditClause('${c.id}')">Editar</button>
-        <button type="button" class="btn-danger" onclick="deleteClause('${c.id}', ${c.petrea ? 'true' : 'false'})">Excluir</button>
-      </div>
-    </div>`).join('');
-}
+      const posTxt = w.taxa_pos_promocao ? ` (cairá para ${w.taxa_pos_promocao}%)` : '';
+      const corpoTaxa = diasFim < 0
+        ? `Taxa de ${w.taxa_contratada}% ${w.indexador || 'CDI'} encerrou em ${brDate(String(w.data_vencimento_ativo))}. Avalie realocar ${brl(Number(w.saldo_disponivel || 0))}.`
+        : `Faltam ${diasFim}d para o fim de ${w.taxa_contratada}% ${w.indexador || 'CDI'} (${brDate(String(w.data_vencimento_ativo))})${posTxt}. Saldo: ${brl(Number(w.saldo_disponivel || 0))}.`;
 
-window.openEditClause = (id) => {
-  const c = codigoCondutaCache.find((x) => x.id === id);
-  if (!c) return;
-  document.getElementById('clauseModalTitle').textContent = `Editar Cláusula #${c.ordem}`;
-  document.getElementById('clId').value = c.id;
-  document.getElementById('clOrdem').value = c.ordem;
-  document.getElementById('clEscopo').value = c.escopo || 'GLOBAL';
-  document.getElementById('clTitulo').value = c.titulo || '';
-  document.getElementById('clTexto').value = c.clausula || '';
-  document.getElementById('clPetrea').checked = Boolean(c.petrea);
-  document.getElementById('clAtiva').checked = c.ativa !== false;
-  document.getElementById('clMsg').textContent = '';
-  document.getElementById('clauseModal').classList.remove('hidden');
-};
-
-window.deleteClause = async (id, isPetrea) => {
-  const aviso = isPetrea ? 'ATENÇÃO: Cláusula Pétrea. Tem certeza absoluta que deseja excluí-la?' : 'Excluir esta cláusula?';
-  if (!confirm(aviso)) return;
-  const { error } = await db.from('codigo_conduta').delete().eq('id', id);
-  if (error) alert(`Erro: ${error.message}`);
-  else initSession();
-};
-
-function renderAgentesConfig() {
-  const box = document.getElementById('agentesConfigList');
-  if (!box) return;
-  const list = agentesCache.length ? agentesCache : AGENT_FALLBACKS;
-  box.innerHTML = list.map((a) => {
-    const vc = a.visual_config || {};
-    const vz = a.voz_config || {};
-    const prim = safeColor(vc.cor_primaria, '#0ea5e9');
-    const glow = safeColor(vc.cor_glow, '#38bdf8');
-    return `
-      <div class="list-item" style="border-left:4px solid ${prim};padding-left:9px">
-        <div>
-          <div class="item-title"><span class="swatch" style="background:${prim}"></span><span class="swatch" style="background:${glow}"></span>${esc(a.nome)} <span class="badge b-free">Gatilho: "${esc(a.palavra_ativacao || a.slug)}"</span></div>
-          <div class="item-sub">${esc(a.acronimo)}<br>Anim: ${esc(vc.animacao || 'pulse_ring')} · Voz: ${esc(vz.tom || 'padrão')} (${vz.velocidade || 1}x)</div>
-        </div>
-        <button type="button" class="btn-info" onclick="openEditAgent('${esc(a.slug)}')">Configurar</button>
-      </div>`;
-  }).join('');
-}
-
-window.openEditAgent = (slug) => {
-  const a = agentesCache.find((x) => x.slug === slug);
-  if (!a) return;
-  const vc = a.visual_config || {};
-  const vz = a.voz_config || {};
-  document.getElementById('agentModalTitle').textContent = `Configurar ${a.nome}`;
-  document.getElementById('agSlug').value = a.slug;
-  document.getElementById('agPalavra').value = a.palavra_ativacao || a.slug;
-  document.getElementById('agAnim').value = vc.animacao || 'pulse_ring';
-  document.getElementById('agCorPrim').value = safeColor(vc.cor_primaria, '#0ea5e9');
-  document.getElementById('agCorGlow').value = safeColor(vc.cor_glow, '#38bdf8');
-  document.getElementById('agAvatar2d').value = vc.avatar_2d_url || '';
-  document.getElementById('agAvatar3d').value = vc.avatar_3d_url || '';
-  document.getElementById('agVozTom').value = vz.tom || '';
-  document.getElementById('agVozVel').value = vz.velocidade ?? 1.0;
-  document.getElementById('agChimeUrl').value = vz.chime_url || '';
-  document.getElementById('agDominio').value = a.dominio || '';
-  document.getElementById('agPrompt').value = a.system_prompt || '';
-  document.getElementById('agMsg').textContent = '';
-  document.getElementById('agentModal').classList.remove('hidden');
-};
-
-function renderAuditoriaList() {
-  const box = document.getElementById('auditoriaList');
-  if (!box) return;
-  const fModo = document.getElementById('audFilterModo')?.value || '';
-  const fAg = document.getElementById('audFilterAgente')?.value || '';
-  const filtered = auditoriaCache.filter((r) => (!fModo || r.modo === fModo) && (!fAg || r.agente_principal === fAg));
-  if (!filtered.length) { box.innerHTML = '<p class="item-sub">Nenhuma deliberação encontrada.</p>'; return; }
-
-  const decBadge = { PENDENTE: 'b-warn', APROVADA: 'b-ok', REJEITADA: 'b-danger', MODIFICADA: 'b-free', INFORMATIVO: 'b-free' };
-  box.innerHTML = filtered.slice(0, 30).map((r) => `
-    <div class="list-item" style="flex-direction:column;align-items:stretch">
-      <div class="item-title" style="justify-content:space-between">
-        <span>
-          <span class="badge ${r.modo === 'CONSELHO' ? 'b-warn' : 'b-free'}">${esc(r.agente_principal.toUpperCase())}</span>
-          <span class="badge ${decBadge[r.decisao_humana] || 'b-free'}">${esc(r.decisao_humana || 'INFORMATIVO')}</span>
-          ${r.pasta ? `<span class="badge b-free">📁 ${esc(r.pasta)}</span>` : ''}
-        </span>
-        <span class="item-sub" style="margin:0">${brDateTime(r.criado_em)} · ${esc(r.modelo_utilizado || '')}</span>
-      </div>
-      <div class="item-sub" style="color:var(--text);margin-top:4px"><strong>Você:</strong> ${esc((r.mensagem_usuario || '').slice(0, 180))}${(r.mensagem_usuario || '').length > 180 ? '...' : ''}</div>
-      <div class="item-sub"><strong>Síntese:</strong> ${esc((r.resposta_sintese || '').slice(0, 260))}${(r.resposta_sintese || '').length > 260 ? '...' : ''}</div>
-      ${r.nota_humana ? `<div class="item-sub"><em>Sua nota:</em> ${esc(r.nota_humana)}</div>` : ''}
-      ${r.modo === 'CONSELHO' && r.decisao_humana === 'PENDENTE' ? `<div class="vote-bar"><button type="button" class="btn-ok" onclick="registrarDecisaoHumana('${r.id}','APROVADA')">✓ Aprovar</button><button type="button" class="btn-warn" onclick="registrarDecisaoHumana('${r.id}','MODIFICADA')">✎ Modificar</button><button type="button" class="btn-danger" onclick="registrarDecisaoHumana('${r.id}','REJEITADA')">✕ Rejeitar</button></div>` : ''}
-    </div>`).join('');
-}
-
-// === DIRETRIZES, PALETAS, COMUNICAÇÃO & PERMISSÕES ===
-function renderDiretrizes(list) {
-  const box = document.getElementById('diretrizesList');
-  if (!box) return;
-  if (!list.length) { box.innerHTML = '<p class="item-sub">Nenhuma diretriz ativa ainda.</p>'; return; }
-  box.innerHTML = list.map((d) => `
-    <div class="list-item">
-      <div>
-        <div class="item-title"><span class="badge b-free">${esc(d.fase)}</span> ${esc(d.chave)} ${d.valor_numerico !== null ? `(${d.valor_numerico})` : ''}</div>
-        <div class="item-sub">${esc(d.regra_texto)}</div>
-      </div>
-      <button class="btn-danger" onclick="encerrarDiretriz('${d.id}')">Encerrar</button>
-    </div>`).join('');
-}
-
-window.encerrarDiretriz = async (id) => {
-  await db.from('diretrizes_jarvis').update({ ativa: false, vigencia_fim: todayISO() }).eq('id', id);
-  initSession();
-};
-
-function syncThemeFormUI() {
-  document.getElementById('uiTema').value = userPrefs.tema || 'jarvis-dark';
-  document.getElementById('uiUsarAccent').checked = !!userPrefs.accent;
-  if (userPrefs.accent) document.getElementById('uiAccent').value = userPrefs.accent;
-  const c = userPrefs.custom || { bg: '#0f172a', surface: '#1e293b', accent: '#3b82f6' };
-  document.getElementById('uiBg').value = c.bg;
-  document.getElementById('uiSurface').value = c.surface;
-  document.getElementById('uiCustomAccent').value = c.accent;
-  const hh = document.getElementById('uiHideHints');
-  if (hh) hh.checked = Boolean(userPrefs.hideHints);
-  toggleThemeStudio();
-  renderSavedPresets();
-}
-
-function toggleThemeStudio() {
-  const isCustom = document.getElementById('uiTema').value === 'custom';
-  document.getElementById('customColorsWrap').classList.toggle('hidden', !isCustom);
-  document.getElementById('accentSimpleWrap').classList.toggle('hidden', isCustom);
-}
-
-function previewLiveTheme() {
-  const isCustom = document.getElementById('uiTema').value === 'custom';
-  applyTheme({
-    ...userPrefs,
-    tema: document.getElementById('uiTema').value,
-    accent: !isCustom && document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : '',
-    custom: { bg: document.getElementById('uiBg').value, surface: document.getElementById('uiSurface').value, accent: document.getElementById('uiCustomAccent').value },
-    hideHints: document.getElementById('uiHideHints')?.checked === true
-  });
-}
-
-function renderSavedPresets() {
-  const box = document.getElementById('presetsSavedList');
-  if (!box) return;
-  const list = userPrefs.presets || [];
-  if (!list.length) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="item-sub" style="margin-bottom:5px">Suas paletas salvas:</div>' +
-    list.map((p, idx) => `
-      <div class="list-item">
-        <div class="item-title"><span class="swatch" style="background:${esc(p.bg)}"></span><span class="swatch" style="background:${esc(p.surface)}"></span><span class="swatch" style="background:${esc(p.accent)}"></span>${esc(p.nome)}</div>
-        <div class="actions-row"><button type="button" class="btn-ok" onclick="aplicarPreset(${idx})">Usar</button><button type="button" class="btn-danger" onclick="excluirPreset(${idx})">Excluir</button></div>
-      </div>`).join('');
-}
-
-async function persistUserPrefs(msgText) {
-  if (!currentProfile) return;
-  applyTheme(userPrefs);
-  const { error } = await db.from('usuarios').update({ preferencias_ui: userPrefs }).eq('id', currentProfile.id);
-  if (error) showMsg('tMsg', `Erro: ${error.message}`, false);
-  else showMsg('tMsg', msgText || 'Aparência salva no seu perfil!');
-}
-
-window.aplicarPreset = async (idx) => {
-  const p = userPrefs.presets?.[idx];
-  if (!p) return;
-  userPrefs.tema = 'custom';
-  userPrefs.custom = { bg: p.bg, surface: p.surface, accent: p.accent };
-  syncThemeFormUI();
-  await persistUserPrefs(`Paleta "${p.nome}" aplicada!`);
-};
-
-window.excluirPreset = async (idx) => {
-  userPrefs.presets = (userPrefs.presets || []).filter((_, i) => i !== idx);
-  renderSavedPresets();
-  await persistUserPrefs('Paleta removida.');
-};
-
-function renderPermissoes(users) {
-  const box = document.getElementById('permissoesList');
-  if (!box) return;
-  if (!users.length) { box.innerHTML = '<p class="item-sub">Nenhum usuário encontrado.</p>'; return; }
-  const mods = [['jarvis', 'J.A.R.V.I.S.'], ['investimentos', 'Investimentos'], ['ratchet', 'R.A.T.C.H.E.T.'], ['athena', 'A.T.H.E.N.A.'], ['alfred', 'A.L.F.R.E.D.'], ['poseidon', 'P.O.S.E.I.D.O.N.']];
-  box.innerHTML = users.map((u) => {
-    const p = u.permissoes_modulos || { jarvis: true, investimentos: true, ratchet: true, athena: true, alfred: true, poseidon: true };
-    return `
-      <div class="list-item" style="flex-direction:column;align-items:stretch">
-        <div class="item-title">${esc(u.nome)} <span class="badge b-free">${esc(u.email || '')}</span></div>
-        <div class="actions-row" style="justify-content:flex-start;margin-top:5px">
-          ${mods.map(([k, lbl]) => `<label class="chip" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:5px"><input type="checkbox" style="width:auto;margin:0" ${p[k] !== false ? 'checked' : ''} onchange="togglePerm('${u.id}','${k}',this.checked)" />${lbl}</label>`).join('')}
-        </div>
-      </div>`;
-  }).join('');
-}
-
-window.togglePerm = async (userId, modKey, checked) => {
-  const u = usuariosCache.find((x) => x.id === userId);
-  if (!u) return;
-  const next = { ...(u.permissoes_modulos || { jarvis: true, investimentos: true, ratchet: true, athena: true, alfred: true, poseidon: true }), [modKey]: checked };
-  u.permissoes_modulos = next;
-  const { error } = await db.from('usuarios').update({ permissoes_modulos: next }).eq('id', userId);
-  if (error) return showMsg('permMsg', `Erro: ${error.message}`, false);
-  if (currentProfile && currentProfile.id === userId) { currentProfile.permissoes_modulos = next; applyPermissionsUI(); }
-  showMsg('permMsg', `Permissão de ${u.nome} atualizada!`);
-};
-
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('btnStageMenu')?.addEventListener('click', () => {
-    const panel = document.getElementById('stageMenuPanel');
-    const btn = document.getElementById('btnStageMenu');
-    if (!panel) return;
-    const willOpen = panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !willOpen);
-    btn?.classList.toggle('open', willOpen);
-    if (willOpen) renderStageSessions();
-  });
-
-  document.getElementById('btnNewSession')?.addEventListener('click', async () => {
-    clearEditState();
-    rotateSessionTag(activeAgent);
-    await loadChatSessionHistory();
-    renderStageSessions();
-    closeStageMenu();
-  });
-
-  document.getElementById('chatFolderSelect')?.addEventListener('change', (e) => {
-    activeFolder = e.target.value || 'Geral';
-    localStorage.setItem('jarvis_active_folder', activeFolder);
-  });
-
-  document.getElementById('btnNewFolder')?.addEventListener('click', () => {
-    const nome = prompt('Nome da nova pasta (cria subpasta igual no Google Drive):', '');
-    if (!nome || !nome.trim()) return;
-    const clean = nome.trim().slice(0, 80);
-    const list = getAgentFolders(activeAgent);
-    if (!list.includes(clean)) list.push(clean);
-    localStorage.setItem(getFolderKey(activeAgent), JSON.stringify(list));
-    activeFolder = clean;
-    localStorage.setItem('jarvis_active_folder', activeFolder);
-    renderFolderSelector();
-  });
-
-  document.getElementById('btnAttachAkashic')?.addEventListener('click', () => {
-    document.getElementById('akashicFileInput')?.click();
-  });
-
-  document.getElementById('akashicFileInput')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) await handleAkashicAttach(file);
-  });
-
-  document.getElementById('chatForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const input = document.getElementById('chatInput');
-    const msg = input.value.trim();
-    if (!msg) return;
-    input.value = '';
-    window.VoiceHub?.requestNotifyPerm();
-
-    if (pendingEditAuditId) {
-      const delId = pendingEditAuditId;
-      clearEditState();
-      await db.from('auditoria_conselho').delete().eq('id', delId);
-      auditoriaCache = auditoriaCache.filter((r) => r.id !== delId);
-      renderAuditoriaList();
-      renderStageSessions();
-      await loadChatSessionHistory();
+      candidatos.push({
+        chave_evento: `fin:taxa:${w.id}:${String(w.data_vencimento_ativo || '')}:${marco}`,
+        titulo: `Taxa · ${String(w.nome)}`,
+        corpo: corpoTaxa,
+        prioridade: diasFim <= 3 ? 'ALTA' : 'NORMAL',
+        tag: `jarvis-taxa-${String(w.id)}`,
+        requer_investimentos: true,
+        payload_acao: { tipo_acao: 'CIENTE_FINANCEIRO', carteira_id: w.id },
+        actions: [{ action: 'confirmar', title: '✓ Ciente' }, { action: 'adiar', title: '⏰ +3h' }],
+      });
     }
-    await sendChatMessage(msg, { originChannel: 'text' });
-  });
 
-  document.getElementById('radarForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('btnRadarRun');
-    const resBox = document.getElementById('radarResult');
-    const item = {
-      dominio: document.getElementById('rDominio').value,
-      alcance: document.getElementById('rAlcance').value,
-      titulo: document.getElementById('rTitulo').value.trim(),
-      alvo_ou_orcamento: document.getElementById('rAlvo').value.trim() || null,
-      premissas: document.getElementById('rPremissas').value.trim() || null
-    };
-    btn.disabled = true;
-    btn.textContent = 'Analisando...';
-    resBox.innerHTML = '<div class="bubble ai"><em>Cruzando indicadores do BCB com suas diretrizes...</em></div>';
-    try {
-      const res = await callJarvisBrain({ acao: 'radar_oportunidade', item });
-      resBox.innerHTML = `<div class="bubble ai">${formatAiText(res.resposta)}${renderSourcesHtml(res.fontes)}</div>`;
-    } catch (err) {
-      resBox.innerHTML = `<div class="msg msg-err">Erro no radar: ${esc(err.message)}</div>`;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Varrer Mercado Agora';
+    const pctTeto = Number(w.pct_teto_promocional || 0);
+    if (w.teto_promocional && pctTeto >= 90) {
+      candidatos.push({
+        chave_evento: `fin:teto:${w.id}:${mesAtual}`,
+        titulo: `Teto ${String(w.nome)} (${pctTeto}%)`,
+        corpo: `Saldo ${brl(Number(w.saldo_disponivel || 0))} próximo do teto promocional (${brl(Number(w.teto_promocional))}).`,
+        prioridade: 'NORMAL',
+        tag: `jarvis-teto-${String(w.id)}`,
+        requer_investimentos: true,
+        payload_acao: { tipo_acao: 'CIENTE_FINANCEIRO', carteira_id: w.id },
+        actions: [{ action: 'confirmar', title: '✓ Ciente' }, { action: 'adiar', title: '⏰ +3h' }],
+      });
     }
-  });
+  }
 
-  document.getElementById('btnNewClause')?.addEventListener('click', () => {
-    const maxOrd = codigoCondutaCache.reduce((m, c) => Math.max(m, Number(c.ordem || 0)), 0);
-    document.getElementById('clauseModalTitle').textContent = 'Nova Cláusula do Código';
-    document.getElementById('clId').value = '';
-    document.getElementById('clOrdem').value = maxOrd + 1;
-    document.getElementById('clEscopo').value = 'GLOBAL';
-    document.getElementById('clTitulo').value = '';
-    document.getElementById('clTexto').value = '';
-    document.getElementById('clPetrea').checked = false;
-    document.getElementById('clAtiva').checked = true;
-    document.getElementById('clMsg').textContent = '';
-    document.getElementById('clauseModal').classList.remove('hidden');
-  });
+  let finEnviadas = 0;
+  let finAdiadas = 0;
 
-  document.getElementById('clauseForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const id = document.getElementById('clId').value;
-    const payload = {
-      ordem: parseInt(document.getElementById('clOrdem').value || '10', 10),
-      escopo: document.getElementById('clEscopo').value,
-      titulo: document.getElementById('clTitulo').value.trim(),
-      clausula: document.getElementById('clTexto').value.trim(),
-      petrea: document.getElementById('clPetrea').checked,
-      ativa: document.getElementById('clAtiva').checked,
-      atualizado_em: new Date().toISOString()
-    };
-    const { error } = id
-      ? await db.from('codigo_conduta').update(payload).eq('id', id)
-      : await db.from('codigo_conduta').insert(payload);
-    if (error) showMsg('clMsg', `Erro: ${error.message}`, false);
-    else { closeModal('clauseModal'); initSession(); }
-  });
+  for (const usr of usuarios) {
+    const perms = (usr.permissoes_modulos || {}) as Record<string, boolean>;
+    if (perms.jarvis === false) continue;
 
-  document.getElementById('agentConfigForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const slug = document.getElementById('agSlug').value;
-    const payload = {
-      palavra_ativacao: document.getElementById('agPalavra').value.trim().toLowerCase(),
-      dominio: document.getElementById('agDominio').value.trim(),
-      system_prompt: document.getElementById('agPrompt').value.trim(),
-      visual_config: {
-        cor_primaria: document.getElementById('agCorPrim').value,
-        cor_glow: document.getElementById('agCorGlow').value,
-        animacao: document.getElementById('agAnim').value,
-        avatar_2d_url: document.getElementById('agAvatar2d').value.trim(),
-        avatar_3d_url: document.getElementById('agAvatar3d').value.trim()
-      },
-      voz_config: {
-        tom: document.getElementById('agVozTom').value.trim(),
-        velocidade: parseFloat(document.getElementById('agVozVel').value || '1.0'),
-        chime_url: document.getElementById('agChimeUrl').value.trim()
-      },
-      atualizado_em: new Date().toISOString()
-    };
-    const { error } = await db.from('agentes_conselho').update(payload).eq('slug', slug);
-    if (error) showMsg('agMsg', `Erro: ${error.message}`, false);
-    else { closeModal('agentModal'); initSession(); }
-  });
+    // Veto de sono absoluto do R.A.T.C.H.E.T.
+    if (usr.estado_atencao === 'DORMINDO') {
+      finAdiadas += candidatos.length;
+      continue;
+    }
 
-  document.getElementById('audFilterModo')?.addEventListener('change', renderAuditoriaList);
-  document.getElementById('audFilterAgente')?.addEventListener('change', renderAuditoriaList);
+    const { count: subCount } = await admin
+      .from('push_subscriptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('usuario_id', usr.id)
+      .eq('ativa', true);
+    if (!subCount) continue;
 
-  document.getElementById('diretrizForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const numVal = document.getElementById('dNum').value;
-    const { error } = await db.from('diretrizes_jarvis').insert({
-      fase: document.getElementById('dFase').value,
-      chave: document.getElementById('dChave').value.trim().toUpperCase(),
-      valor_numerico: numVal ? parseFloat(numVal) : null,
-      regra_texto: document.getElementById('dTexto').value.trim()
+    const limite35d = new Date(now.getTime() - 35 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: enviadasRows } = await admin
+      .from('notificacoes_proativas')
+      .select('chave_evento')
+      .eq('usuario_id', usr.id)
+      .not('chave_evento', 'is', null)
+      .gte('criado_em', limite35d);
+    const jaEnviadas = new Set((enviadasRows || []).map((x) => String(x.chave_evento)));
+
+    for (const c of candidatos) {
+      if (c.requer_investimentos && perms.investimentos === false) continue;
+      if (c.responsavel_id && c.responsavel_id !== usr.id) continue;
+      if (jaEnviadas.has(c.chave_evento)) continue;
+
+      if (usr.estado_atencao === 'FOCO' && c.prioridade !== 'URGENTE') {
+        finAdiadas++;
+        continue;
+      }
+
+      const { data: nRow } = await admin
+        .from('notificacoes_proativas')
+        .insert({
+          usuario_id: usr.id,
+          agente_slug: 'jarvis',
+          titulo: c.titulo,
+          corpo: c.corpo,
+          prioridade: c.prioridade,
+          chave_evento: c.chave_evento,
+          payload_acao: c.payload_acao,
+          status: 'ENVIADA',
+        })
+        .select('action_token')
+        .single();
+
+      const envio = await sendWebPushToUser(admin, usr.id, {
+        title: c.titulo,
+        body: c.corpo,
+        icon: agentIcons.jarvis || null,
+        tag: c.tag,
+        pulse_url: pulseUrl,
+        action_token: nRow?.action_token,
+        actions: c.actions,
+      });
+
+      if (envio.enviados > 0) {
+        finEnviadas++;
+        jaEnviadas.add(c.chave_evento);
+      }
+    }
+  }
+
+  return { fin_enviadas: finEnviadas, fin_adiadas: finAdiadas, fin_candidatos: candidatos.length };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return jsonRes({ error: 'Use método POST.' }, 405);
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? req.headers.get('apikey') ?? '';
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const vapidPublic = (Deno.env.get('VAPID_PUBLIC_KEY') || '').trim();
+    const vapidPrivate = (Deno.env.get('VAPID_PRIVATE_KEY') || '').trim();
+    const cronSecret = (Deno.env.get('PULSE_CRON_SECRET') || '').trim();
+
+    if (!vapidPublic || !vapidPrivate) {
+      return jsonRes({ error: 'Configure VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY nos Secrets.' }, 500);
+    }
+
+    webpush.setVapidDetails('https://pedroaolive-myself.github.io/jarvis-financas/', vapidPublic, vapidPrivate);
+    const admin = createClient(supabaseUrl, serviceKey);
+    const pulseUrl = `${supabaseUrl}/functions/v1/council_pulse`;
+
+    const payload = await req.json().catch(() => ({}));
+    const acao = String(payload.acao || 'pulsar');
+
+    // === 1. RESPOSTA EM SEGUNDO PLANO (BOTÕES DO SW VIA TOKEN EFÊMERO) ===
+    if (acao === 'responder_notificacao') {
+      const token = String(payload.action_token || '').trim();
+      const decisao = String(payload.decisao || '').toLowerCase();
+      if (!token || !['confirmar', 'adiar', 'pular'].includes(decisao)) {
+        return jsonRes({ error: 'Token ou decisão inválida.' }, 400);
+      }
+
+      const { data: notif } = await admin
+        .from('notificacoes_proativas')
+        .select('*')
+        .eq('action_token', token)
+        .maybeSingle();
+
+      if (!notif) return jsonRes({ error: 'Notificação não encontrada.' }, 404);
+      if (notif.status !== 'ENVIADA') return jsonRes({ ok: true, ja_processada: true });
+
+      const agoraIso = new Date().toISOString();
+      const pa = (notif.payload_acao || {}) as Record<string, unknown>;
+
+      if (decisao === 'confirmar') {
+        if (pa.tipo_acao === 'PAGAR_FIXO' && pa.compromisso_id && pa.valor_pago) {
+          await admin.rpc('pagar_compromisso_fixo', {
+            p_usuario_id: notif.usuario_id,
+            p_compromisso_id: String(pa.compromisso_id),
+            p_valor_pago: Number(pa.valor_pago),
+            p_carteira_id: pa.carteira_id ? String(pa.carteira_id) : null,
+            p_data_pagamento: getBelemDateISO(),
+          });
+        } else if (pa.categoria) {
+          let perfilSaudeId = (pa.perfil_saude_id as string | null) || null;
+          if (!perfilSaudeId && notif.rotina_id) {
+            const { data: rot } = await admin
+              .from('rotinas_proativas')
+              .select('perfil_saude_id')
+              .eq('id', notif.rotina_id)
+              .maybeSingle();
+            perfilSaudeId = rot?.perfil_saude_id || null;
+          }
+          if (!perfilSaudeId) {
+            const { data: usr } = await admin.from('usuarios').select('nome').eq('id', notif.usuario_id).maybeSingle();
+            const firstName = String(usr?.nome || '').split(' ')[0];
+            const { data: ps } = await admin.from('perfis_saude').select('id, nome').eq('ativo', true);
+            const match = (ps || []).find((p) => p.nome.toLowerCase() === firstName.toLowerCase()) || ps?.[0];
+            perfilSaudeId = match?.id || null;
+          }
+
+          if (perfilSaudeId) {
+            await admin.from('diario_saude').insert({
+              perfil_saude_id: perfilSaudeId,
+              registrado_por_usuario_id: notif.usuario_id,
+              data_registro: getBelemDateISO(),
+              categoria: String(pa.categoria),
+              titulo: String(pa.titulo || notif.titulo),
+              valor_numerico: pa.valor != null ? Number(pa.valor) : null,
+              unidade: pa.unidade ? String(pa.unidade) : null,
+              gravidade: 'BAIXA',
+            });
+          }
+        }
+        await admin
+          .from('notificacoes_proativas')
+          .update({ status: 'CONFIRMADA', resposta_usuario: 'confirmar', respondido_em: agoraIso })
+          .eq('id', notif.id);
+      } else if (decisao === 'adiar') {
+        if (notif.rotina_id) {
+          const daqui20m = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+          await admin.from('rotinas_proativas').update({ proximo_disparo_em: daqui20m }).eq('id', notif.rotina_id);
+          await admin
+            .from('notificacoes_proativas')
+            .update({ status: 'ADIADA_USUARIO', resposta_usuario: 'adiar', respondido_em: agoraIso })
+            .eq('id', notif.id);
+        } else {
+          const daqui3h = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
+          await admin
+            .from('notificacoes_proativas')
+            .update({ status: 'ADIADA_USUARIO', resposta_usuario: 'adiar', respondido_em: agoraIso, relembrar_em: daqui3h })
+            .eq('id', notif.id);
+        }
+      } else {
+        await admin
+          .from('notificacoes_proativas')
+          .update({ status: 'PULADA', resposta_usuario: 'pular', respondido_em: agoraIso })
+          .eq('id', notif.id);
+      }
+
+      return jsonRes({ ok: true, decisao });
+    }
+
+    // === 2. ROTAS AUTENTICADAS DO APP (CHAVE PÚBLICA & TESTES) ===
+    if (acao === 'get_public_key' || acao === 'teste_push' || acao === 'teste_financeiro') {
+      const authHeader = req.headers.get('Authorization');
+      if (!authHeader) return jsonRes({ error: 'Token de autenticação ausente.' }, 401);
+
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data: { user }, error: authErr } = await userClient.auth.getUser();
+      if (authErr || !user) return jsonRes({ error: 'Sessão inválida.' }, 401);
+
+      if (acao === 'get_public_key') return jsonRes({ public_key: vapidPublic });
+
+      const agentIcons = await loadAgentIcons(admin);
+      if (acao === 'teste_financeiro') {
+        const resFin = await runFinancialSentinels(admin, pulseUrl, agentIcons, new Date(), getBelemHHMM(), true);
+        return jsonRes({ ok: true, ...resFin });
+      }
+
+      const { data: perfil } = await admin
+        .from('usuarios')
+        .select('id, nome, estado_atencao')
+        .eq('auth_user_id', user.id)
+        .maybeSingle();
+
+      if (!perfil) return jsonRes({ error: 'Perfil não vinculado em public.usuarios.' }, 404);
+
+      const paTeste = { categoria: 'HIDRATACAO', titulo: 'Água (Lembrete)', valor: 250, unidade: 'ml' };
+      const { data: nRow } = await admin
+        .from('notificacoes_proativas')
+        .insert({
+          usuario_id: perfil.id,
+          agente_slug: 'ratchet',
+          titulo: 'Hora de hidratar',
+          corpo: `${perfil.nome.split(' ')[0]}, toque em "Já bebi" para gravar +250 ml sem abrir o app.`,
+          prioridade: 'NORMAL',
+          payload_acao: paTeste,
+          status: 'ENVIADA',
+        })
+        .select('action_token')
+        .single();
+
+      const envio = await sendWebPushToUser(admin, perfil.id, {
+        title: 'Hora de hidratar',
+        body: `${perfil.nome.split(' ')[0]}, toque em "Já bebi" para gravar +250 ml sem abrir o app.`,
+        icon: agentIcons.ratchet || null,
+        tag: 'ratchet-teste',
+        pulse_url: pulseUrl,
+        action_token: nRow?.action_token,
+        actions: [
+          { action: 'confirmar', title: '✅ Já bebi' },
+          { action: 'adiar', title: '⏰ +20 min' },
+        ],
+      });
+
+      if (envio.enviados === 0 && envio.ultimo_erro) {
+        return jsonRes({ ok: false, error: `Falha no disparo Push: ${envio.ultimo_erro}`, ...envio });
+      }
+      return jsonRes({ ok: true, estado_atencao: perfil.estado_atencao, ...envio });
+    }
+
+    // === 3. PULSO AGENDADO DO CONSELHO (CRON A CADA 15 MIN) ===
+    const headerSecret = req.headers.get('x-pulse-secret') || String(payload.secret || '');
+    if (!cronSecret || headerSecret !== cronSecret) {
+      return jsonRes({ error: 'Não autorizado para pulsar.' }, 401);
+    }
+
+    const now = new Date();
+    const horaLocal = getBelemHHMM(now);
+    const agentIcons = await loadAgentIcons(admin);
+
+    // 3A. ROTINAS PERIÓDICAS (R.A.T.C.H.E.T. & PERSONALIZADAS)
+    const { data: rotinas } = await admin
+      .from('rotinas_proativas')
+      .select('*, usuarios:usuario_id(id, nome, estado_atencao)')
+      .eq('ativa', true)
+      .lte('proximo_disparo_em', now.toISOString());
+
+    let disparadas = 0;
+    let adiadasAtencao = 0;
+    let foraJanela = 0;
+
+    for (const r of rotinas || []) {
+      const usr = r.usuarios as { id: string; nome: string; estado_atencao: string } | null;
+      if (!usr) continue;
+
+      if (!isWithinWindow(horaLocal, r.janela_inicio, r.janela_fim)) {
+        foraJanela++;
+        continue;
+      }
+
+      const bloqueado = (usr.estado_atencao === 'DORMINDO' || usr.estado_atencao === 'FOCO') && r.prioridade !== 'URGENTE';
+      if (bloqueado) {
+        adiadasAtencao++;
+        const daqui30m = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+        await admin.from('rotinas_proativas').update({ proximo_disparo_em: daqui30m }).eq('id', r.id);
+        await admin.from('notificacoes_proativas').insert({
+          rotina_id: r.id,
+          usuario_id: usr.id,
+          agente_slug: r.agente_slug,
+          titulo: r.titulo,
+          corpo: r.mensagem,
+          prioridade: r.prioridade,
+          payload_acao: r.payload_acao || {},
+          status: 'ADIADA_ATENCAO',
+        });
+        continue;
+      }
+
+      const pa = { ...(r.payload_acao || {}), perfil_saude_id: r.perfil_saude_id || null };
+      const { data: nRow } = await admin
+        .from('notificacoes_proativas')
+        .insert({
+          rotina_id: r.id,
+          usuario_id: usr.id,
+          agente_slug: r.agente_slug,
+          titulo: r.titulo,
+          corpo: r.mensagem,
+          prioridade: r.prioridade,
+          payload_acao: pa,
+          status: 'ENVIADA',
+        })
+        .select('action_token')
+        .single();
+
+      const actions = r.tipo === 'HIDRATACAO'
+        ? [{ action: 'confirmar', title: '✅ Já bebi' }, { action: 'adiar', title: '⏰ +20 min' }]
+        : [{ action: 'confirmar', title: '✅ Feito' }, { action: 'adiar', title: '⏰ +20 min' }];
+
+      const envio = await sendWebPushToUser(admin, usr.id, {
+        title: r.titulo,
+        body: r.mensagem,
+        icon: agentIcons[String(r.agente_slug)] || null,
+        tag: `pulse-${r.agente_slug}-${r.tipo}`,
+        pulse_url: pulseUrl,
+        action_token: nRow?.action_token,
+        actions,
+      });
+
+      if (envio.enviados > 0) disparadas++;
+      const proximo = new Date(now.getTime() + Math.max(15, Number(r.intervalo_minutos || 120)) * 60 * 1000).toISOString();
+      await admin
+        .from('rotinas_proativas')
+        .update({ ultimo_disparo_em: now.toISOString(), proximo_disparo_em: proximo })
+        .eq('id', r.id);
+    }
+
+    // 3B. REENVIO DE ALERTAS FINANCEIROS ADIADOS (+3h)
+    let reenviados = 0;
+    const { data: sonecas } = await admin
+      .from('notificacoes_proativas')
+      .select('*, usuarios:usuario_id(id, estado_atencao)')
+      .eq('status', 'ADIADA_USUARIO')
+      .not('relembrar_em', 'is', null)
+      .lte('relembrar_em', now.toISOString());
+
+    for (const s of sonecas || []) {
+      const usr = s.usuarios as { id: string; estado_atencao: string } | null;
+      if (!usr || usr.estado_atencao === 'DORMINDO') continue;
+
+      const { data: nNova } = await admin
+        .from('notificacoes_proativas')
+        .insert({
+          usuario_id: usr.id,
+          agente_slug: s.agente_slug,
+          titulo: `🔁 ${s.titulo}`,
+          corpo: s.corpo,
+          prioridade: s.prioridade,
+          chave_evento: s.chave_evento,
+          payload_acao: s.payload_acao || {},
+          status: 'ENVIADA',
+        })
+        .select('action_token')
+        .single();
+
+      const pa = (s.payload_acao || {}) as Record<string, unknown>;
+      const actions = pa.tipo_acao === 'PAGAR_FIXO'
+        ? [{ action: 'confirmar', title: '✅ Já paguei' }, { action: 'adiar', title: '⏰ +3h' }]
+        : [{ action: 'confirmar', title: '✓ Ciente' }, { action: 'adiar', title: '⏰ +3h' }];
+
+      const envio = await sendWebPushToUser(admin, usr.id, {
+        title: `🔁 ${s.titulo}`,
+        body: s.corpo,
+        icon: agentIcons[String(s.agente_slug)] || null,
+        tag: `jarvis-snooze-${s.id}`,
+        pulse_url: pulseUrl,
+        action_token: nNova?.action_token,
+        actions,
+      });
+      if (envio.enviados > 0) reenviados++;
+      await admin.from('notificacoes_proativas').update({ status: 'REENVIADA', relembrar_em: null }).eq('id', s.id);
+    }
+
+    // 3C. SENTINELAS FINANCEIRAS DO J.A.R.V.I.S.
+    const finRes = await runFinancialSentinels(admin, pulseUrl, agentIcons, now, horaLocal, false);
+
+    // 3D. LIMPEZA DIÁRIA DE REGISTROS > 90 DIAS (03:00–03:19 BELÉM)
+    let limpos90d = 0;
+    if (horaLocal >= '03:00' && horaLocal < '03:20') {
+      const { data: qtd } = await admin.rpc('limpar_registros_efemeros_90d');
+      limpos90d = Number(qtd || 0);
+    }
+
+    return jsonRes({
+      ok: true,
+      hora_belem: horaLocal,
+      disparadas_rotinas: disparadas,
+      adiadas_atencao: adiadasAtencao,
+      fora_janela: foraJanela,
+      reenviados_soneca: reenviados,
+      ...finRes,
+      limpos_90d: limpos90d,
     });
-    if (error) showMsg('dMsg', `Erro: ${error.message}`, false);
-    else { showMsg('dMsg', 'Diretriz ativada!'); e.target.reset(); initSession(); }
-  });
-
-  document.getElementById('uiTema')?.addEventListener('change', () => { toggleThemeStudio(); previewLiveTheme(); });
-  ['uiBg', 'uiSurface', 'uiCustomAccent', 'uiAccent', 'uiUsarAccent', 'uiHideHints'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('input', previewLiveTheme);
-  });
-
-  document.getElementById('btnSavePreset')?.addEventListener('click', async () => {
-    const nome = document.getElementById('uiPresetName').value.trim();
-    if (!nome) return showMsg('tMsg', 'Dê um nome para guardar a paleta.', false);
-    const novo = { nome, bg: document.getElementById('uiBg').value, surface: document.getElementById('uiSurface').value, accent: document.getElementById('uiCustomAccent').value };
-    userPrefs.presets = [...(userPrefs.presets || []).filter((p) => p.nome.toLowerCase() !== nome.toLowerCase()), novo];
-    userPrefs.tema = 'custom';
-    userPrefs.custom = { bg: novo.bg, surface: novo.surface, accent: novo.accent };
-    document.getElementById('uiPresetName').value = '';
-    renderSavedPresets();
-    await persistUserPrefs(`Paleta "${nome}" guardada e aplicada!`);
-  });
-
-  document.getElementById('temaForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const isCustom = document.getElementById('uiTema').value === 'custom';
-    userPrefs = {
-      ...userPrefs,
-      tema: document.getElementById('uiTema').value,
-      accent: !isCustom && document.getElementById('uiUsarAccent').checked ? document.getElementById('uiAccent').value : '',
-      custom: { bg: document.getElementById('uiBg').value, surface: document.getElementById('uiSurface').value, accent: document.getElementById('uiCustomAccent').value },
-      hideHints: document.getElementById('uiHideHints')?.checked === true
-    };
-    await persistUserPrefs('Aparência salva no seu perfil!');
-  });
-
-  document.getElementById('perfilForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!currentProfile) return;
-    const { error } = await db.from('usuarios').update({
-      tom_ia: document.getElementById('pTom').value.trim(),
-      foco_alertas: document.getElementById('pFoco').value.trim()
-    }).eq('id', currentProfile.id);
-    if (error) showMsg('pMsg', `Erro: ${error.message}`, false);
-    else showMsg('pMsg', 'Perfil de comunicação atualizado!');
-  });
+  } catch (err) {
+    return jsonRes({ error: err instanceof Error ? err.message : 'Erro interno no pulso.' }, 500);
+  }
 });
