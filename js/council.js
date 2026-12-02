@@ -265,13 +265,31 @@ async function handleUiAction(acao, originAgentMeta, fullReplyText) {
 }
 
 window.decidirComandoDispositivo = async (cmdId, novoStatus, btnEl) => {
-  const { error } = await db.from('fila_comandos').update({ status: novoStatus }).eq('id', cmdId);
-  if (error) return alert(`Erro: ${error.message}`);
   const wrap = btnEl?.closest('.cmd-card');
-  if (wrap) {
-    wrap.innerHTML = novoStatus === 'PENDENTE'
-      ? '<strong style="color:var(--ok)">✓ Autorizado — aguardando execução pelo dispositivo.</strong>'
-      : '<span style="color:var(--muted)">✕ Comando cancelado por você.</span>';
+  if (btnEl) btnEl.disabled = true;
+  const { error } = await db.from('fila_comandos').update({ status: novoStatus, atualizado_em: new Date().toISOString() }).eq('id', cmdId);
+  if (error) {
+    if (btnEl) btnEl.disabled = false;
+    return alert(`Erro: ${error.message}`);
+  }
+
+  if (novoStatus === 'PENDENTE') {
+    if (wrap) wrap.innerHTML = '<em>⚡ Autorizado — executando ação externa...</em>';
+    const { data: execRes } = await db.functions.invoke('council_pulse', {
+      body: { acao: 'executar_comando_workspace', comando_id: cmdId }
+    });
+    if (wrap) {
+      if (execRes?.ok) {
+        const extraUrl = execRes.resultado?.meet_link || execRes.resultado?.url || '';
+        wrap.innerHTML = `<strong style="color:var(--ok)">✓ Executado com sucesso!</strong>${extraUrl ? ` · <a href="${esc(extraUrl)}" target="_blank" rel="noopener">Abrir resultado</a>` : ''}`;
+      } else if (execRes?.aguardando_dispositivo) {
+        wrap.innerHTML = `<strong style="color:var(--ok)">✓ Autorizado — aguardando execução pelo dispositivo (${esc(execRes.aguardando_dispositivo)}).</strong>`;
+      } else {
+        wrap.innerHTML = `<span style="color:var(--danger)">⚠️ Erro na execução: ${esc(execRes?.error || 'verifique a ponte Workspace')}</span>`;
+      }
+    }
+  } else if (wrap) {
+    wrap.innerHTML = '<span style="color:var(--muted)">✕ Comando cancelado por você.</span>';
   }
 };
 
