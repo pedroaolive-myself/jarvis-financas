@@ -391,7 +391,9 @@ function applyPermissionsUI() {
   });
   const patGroup = document.getElementById('drawerGroupPatrimonio');
   if (patGroup) patGroup.classList.toggle('hidden', perms.investimentos === false);
-
+  const saudeGroup = document.getElementById('drawerGroupSaude');
+  if (saudeGroup) saudeGroup.classList.toggle('hidden', perms.ratchet === false);
+  
   const nav = document.getElementById('bottomNav');
   if (nav) {
     const visibleCount = Array.from(nav.children).filter((b) => !b.classList.contains('hidden')).length;
@@ -414,6 +416,7 @@ window.closeModal = (id) => document.getElementById(id)?.classList.add('hidden')
 window.switchTab = (tabName) => {
   const perms = getMyPerms();
   if (tabName === 'invest' && perms.investimentos === false) tabName = 'painel';
+  if (tabName === 'saude' && perms.ratchet === false) tabName = 'painel';
   document.querySelectorAll('nav button[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
   document.querySelectorAll('.drawer-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === tabName));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== `tab-${tabName}`));
@@ -424,6 +427,7 @@ window.switchTab = (tabName) => {
   if (tabName === 'governanca' && typeof renderCodigoConduta === 'function') {
     renderCodigoConduta(); renderAgentesConfig(); renderAuditoriaList();
   }
+  if (tabName === 'saude' && typeof renderHealthDashboard === 'function') renderHealthDashboard();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
@@ -511,6 +515,7 @@ window.VoiceHub?.refreshPushStatusUI?.();
   try { rerenderAllVisuals(); } catch (e) { console.error(e); }
   try { renderDiretrizes(dirRes.data || []); renderPrioridades(prioCache); renderPermissoes(usuariosCache); } catch (e) { console.error(e); }
   try { renderAgentHub(); renderCodigoConduta(); renderAgentesConfig(); renderAuditoriaList(); loadChatSessionHistory(); } catch (e) { console.error(e); }
+  try { if (typeof loadHealthData === 'function') await loadHealthData(); } catch (e) { console.error(e); }
   try { if (typeof checkSharedInbox === 'function') await checkSharedInbox(); } catch (e) { console.error(e); }
 }
 
