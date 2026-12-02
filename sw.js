@@ -90,9 +90,9 @@ self.addEventListener('push', (e) => {
 
   const options = {
     body: data.body || 'Nova atualização do Conselho.',
-   icon: data.icon || new URL('./icon-512.jpg', self.location.href).href,
-badge: new URL('./icon-512.jpg', self.location.href).href,
-    badge: new URL('./icon-512.jpg', self.location.href).href,
+   icon: data.icon || new URL('./icon-512.png', self.location.href).href,
+badge: new URL('./icon-512.png', self.location.href).href,
+    badge: new URL('./icon-512.png', self.location.href).href,
     tag: data.tag || 'council-pulse',
     renotify: true,
     vibrate: [150, 70, 150],
