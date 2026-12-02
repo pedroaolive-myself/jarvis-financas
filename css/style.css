@@ -238,3 +238,7 @@ nav button span.ico { font-size: 1.05rem; }
 
 /* CARD DE APROVAÇÃO DE COMANDO EM APARELHO */
 .cmd-card { margin-top: 7px; padding: 8px 9px; border-radius: 9px; border: 1px solid rgba(245,158,11,0.45); background: rgba(245,158,11,0.1); font-size: 0.76rem; }
+/* PAINEL CLÍNICO R.A.T.C.H.E.T. */
+.health-pill.active { border-color: #06b6d4; background: rgba(6,182,212,0.18); color: var(--text); }
+.quick-health-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick-health-bar button { flex: 1; min-width: 96px; padding: 7px 8px; font-size: 0.74rem; }
