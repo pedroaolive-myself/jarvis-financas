@@ -234,7 +234,7 @@ window.VoiceHub = (() => {
       const reg = await navigator.serviceWorker.ready;
       await reg.showNotification('💧 R.A.T.C.H.E.T. · Teste Local', {
         body: 'Notificações do Android liberadas!',
-        icon: './icon-512.jpg',
+        icon: getAgentMeta(activeAgent)?.visual_config?.avatar_2d_url || './icon-512.jpg',
         badge: './icon-512.jpg',
         tag: 'ratchet-local-test',
         renotify: true,
@@ -359,6 +359,11 @@ window.VoiceHub = (() => {
         lastBlobUrl = URL.createObjectURL(blob);
         sharedAudio.src = lastBlobUrl;
         sharedAudio.volume = 1.0;
+        const rate = Math.min(1.6, Math.max(0.85, Number(agentMeta?.voz_config?.velocidade || 1.15)));
+sharedAudio.preservesPitch = true;
+sharedAudio.defaultPlaybackRate = rate;
+sharedAudio.playbackRate = rate;
+    
         await sharedAudio.play();
         return;
       }
