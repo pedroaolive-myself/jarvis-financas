@@ -15,51 +15,51 @@ window.VoiceHub = (() => {
   // Player único destravado no gesto do usuário (evita bloqueio de autoplay no Android)
   const sharedAudio = new Audio();
   let activePlaySeq = 0;
-let activeStateCb = null;
-
-function notifyPlayState(state) {
-  if (typeof activeStateCb === 'function') {
-    try { activeStateCb(state); } catch {}
-  }
-}
-
-function stopVoicePlayback() {
-  activePlaySeq++;
-  if (typeof sharedAudio !== 'undefined' && sharedAudio) {
-    try {
-      sharedAudio.pause();
-      sharedAudio.currentTime = 0;
-      sharedAudio.onended = null;
-      sharedAudio.onerror = null;
-    } catch {}
-  }
-  if ('speechSynthesis' in window) {
-    try { window.speechSynthesis.cancel(); } catch {}
-  }
-  notifyPlayState('idle');
-  activeStateCb = null;
-}
-
-function pauseVoicePlayback() {
-  if (typeof sharedAudio !== 'undefined' && sharedAudio && !sharedAudio.paused) {
-    sharedAudio.pause();
-    notifyPlayState('paused');
-    return true;
-  }
-  stopVoicePlayback();
-  return false;
-}
-
-async function resumeVoicePlayback() {
-  if (typeof sharedAudio !== 'undefined' && sharedAudio && sharedAudio.paused && sharedAudio.src) {
-    await sharedAudio.play();
-    notifyPlayState('playing');
-    return true;
-  }
-  return false;
-}
+  let activeStateCb = null;
   let lastBlobUrl = null;
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  function notifyPlayState(state) {
+    if (typeof activeStateCb === 'function') {
+      try { activeStateCb(state); } catch {}
+    }
+  }
+
+  function stopVoicePlayback() {
+    activePlaySeq++;
+    if (typeof sharedAudio !== 'undefined' && sharedAudio) {
+      try {
+        sharedAudio.pause();
+        sharedAudio.currentTime = 0;
+        sharedAudio.onended = null;
+        sharedAudio.onerror = null;
+      } catch {}
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    notifyPlayState('idle');
+    activeStateCb = null;
+  }
+
+  function pauseVoicePlayback() {
+    if (typeof sharedAudio !== 'undefined' && sharedAudio && !sharedAudio.paused) {
+      sharedAudio.pause();
+      notifyPlayState('paused');
+      return true;
+    }
+    stopVoicePlayback();
+    return false;
+  }
+
+  async function resumeVoicePlayback() {
+    if (typeof sharedAudio !== 'undefined' && sharedAudio && sharedAudio.paused && sharedAudio.src) {
+      await sharedAudio.play();
+      notifyPlayState('playing');
+      return true;
+    }
+    return false;
+  }
 
   function unlockAudio() {
     try {
@@ -68,13 +68,6 @@ async function resumeVoicePlayback() {
       const p = sharedAudio.play();
       if (p && p.catch) p.catch(() => {});
     } catch {}
-  }
-
-  function stopSpeaking() {
-    try { sharedAudio.pause(); sharedAudio.currentTime = 0; } catch {}
-    if ('speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch {}
-    }
   }
 
   function base64ToBytes(b64) {
@@ -90,7 +83,7 @@ async function resumeVoicePlayback() {
     const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
     writeStr(0, 'RIFF');
     v.setUint32(4, 36 + pcmBytes.byteLength, true);
-    writeStr(8, 'WAVE');
+    v.setUint8(8, 87); v.setUint8(9, 65); v.setUint8(10, 86); v.setUint8(11, 69); // WAVE
     writeStr(12, 'fmt ');
     v.setUint32(16, 16, true);
     v.setUint16(20, 1, true); // PCM
@@ -278,7 +271,7 @@ async function resumeVoicePlayback() {
       const reg = await navigator.serviceWorker.ready;
       await reg.showNotification('💧 R.A.T.C.H.E.T. · Teste Local', {
         body: 'Notificações do Android liberadas!',
-        icon: getAgentMeta(activeAgent)?.visual_config?.avatar_2d_url || './icon-512.jpg',
+        icon: typeof getAgentMeta === 'function' ? (getAgentMeta(activeAgent)?.visual_config?.avatar_2d_url || './icon-512.jpg') : './icon-512.jpg',
         badge: './icon-512.jpg',
         tag: 'ratchet-local-test',
         renotify: true,
@@ -331,7 +324,10 @@ async function resumeVoicePlayback() {
     if (!force && attentionMode === 'FOCO' && !document.hidden) return;
     try {
       const clean = stripMarkdown(body).slice(0, 180);
-      new Notification(title, { body: clean, icon: './icon-512.jpg', tag: 'council-os-msg' });
+      const agentIcon = typeof getAgentMeta === 'function'
+        ? (getAgentMeta(activeAgent)?.visual_config?.avatar_2d_url || './icon-512.jpg')
+        : './icon-512.jpg';
+      new Notification(title, { body: clean, icon: agentIcon, tag: 'council-os-msg' });
     } catch {}
   }
 
@@ -347,7 +343,12 @@ async function resumeVoicePlayback() {
 
   // Fallback local diferenciado por gênero/pitch caso o TTS neural esteja indisponível
   function speakBrowserFallback(clean, agentMeta) {
-    if (!('speechSynthesis' in window) || !clean) return;
+    if (!('speechSynthesis' in window) || !clean) {
+      notifyPlayState('idle');
+      activeStateCb = null;
+      return;
+    }
+    const seq = activePlaySeq;
     try {
       window.speechSynthesis.cancel();
       const vz = agentMeta?.voz_config || {};
@@ -367,27 +368,50 @@ async function resumeVoicePlayback() {
         const picked = voices.find((v) => (wantMale ? maleRe : femRe).test(v.name)) || voices[wantMale && voices.length > 1 ? 1 : 0];
         if (picked) utter.voice = picked;
       }
-      if (mySeq !== activePlaySeq) return; utter.onend = () => { if (mySeq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; } }; notifyPlayState('playing');
+      if (seq !== activePlaySeq) return;
+      utter.onend = () => {
+        if (seq === activePlaySeq) {
+          notifyPlayState('idle');
+          activeStateCb = null;
+        }
+      };
+      utter.onerror = () => {
+        if (seq === activePlaySeq) {
+          notifyPlayState('idle');
+          activeStateCb = null;
+        }
+      };
+      notifyPlayState('playing');
       window.speechSynthesis.speak(utter);
-    } catch {}
+    } catch {
+      if (seq === activePlaySeq) {
+        notifyPlayState('idle');
+        activeStateCb = null;
+      }
+    }
   }
 
   // Motor Principal: Gemini Neural TTS (5 timbres distintos) -> Fallback local automático
   async function speak(text, agentMeta, force = false, onStateChange = null) {
-  stopVoicePlayback();
-  activeStateCb = typeof onStateChange === 'function' ? onStateChange : null;
-  const mySeq = ++activePlaySeq;
-  notifyPlayState('loading');
+    stopVoicePlayback();
+    if (!text) return;
+    if (!force && attentionMode === 'DORMINDO') return;
+    const clean = stripMarkdown(text);
+    if (!clean) return;
 
-    stopSpeaking();
+    activeStateCb = typeof onStateChange === 'function' ? onStateChange : null;
+    const mySeq = ++activePlaySeq;
+    notifyPlayState('loading');
 
     try {
       const slug = agentMeta?.slug || 'jarvis';
       const res = await callJarvisBrain({
         acao: 'sintetizar_voz',
         agente: slug,
-        texto: clean.slice(0, 900)
+        texto: clean.slice(0, 1100)
       });
+
+      if (mySeq !== activePlaySeq) return;
 
       if (res?.audio_base64) {
         const bytes = base64ToBytes(res.audio_base64);
@@ -406,31 +430,32 @@ async function resumeVoicePlayback() {
         sharedAudio.src = lastBlobUrl;
         sharedAudio.volume = 1.0;
         const rate = Math.min(1.6, Math.max(0.85, Number(agentMeta?.voz_config?.velocidade || 1.15)));
-sharedAudio.preservesPitch = true;
-sharedAudio.defaultPlaybackRate = rate;
-sharedAudio.playbackRate = rate;
-    
-       if (mySeq !== activePlaySeq) return;
-  sharedAudio.onended = () => {
-    if (mySeq === activePlaySeq) {
-      notifyPlayState('idle');
-      activeStateCb = null;
-    }
-  };
-  sharedAudio.onerror = () => {
-    if (mySeq === activePlaySeq) {
-      notifyPlayState('idle');
-      activeStateCb = null;
-    }
-  };
-  await sharedAudio.play();
-  if (mySeq === activePlaySeq) notifyPlayState('playing');
+        sharedAudio.preservesPitch = true;
+        sharedAudio.defaultPlaybackRate = rate;
+        sharedAudio.playbackRate = rate;
+
+        if (mySeq !== activePlaySeq) return;
+        sharedAudio.onended = () => {
+          if (mySeq === activePlaySeq) {
+            notifyPlayState('idle');
+            activeStateCb = null;
+          }
+        };
+        sharedAudio.onerror = () => {
+          if (mySeq === activePlaySeq) {
+            notifyPlayState('idle');
+            activeStateCb = null;
+          }
+        };
+        await sharedAudio.play();
+        if (mySeq === activePlaySeq) notifyPlayState('playing');
         return;
       }
     } catch (err) {
       console.warn('TTS Neural indisponível, usando fallback local:', err?.message || err);
     }
 
+    if (mySeq !== activePlaySeq) return;
     speakBrowserFallback(clean, agentMeta);
   }
 
@@ -498,7 +523,7 @@ sharedAudio.playbackRate = rate;
     if (isListening && recognition) { recognition.stop(); return; }
 
     unlockAudio();
-    stopSpeaking();
+    stopVoicePlayback();
     requestNotifyPerm();
 
     recognition = new SR();
@@ -568,7 +593,11 @@ sharedAudio.playbackRate = rate;
     notify,
     playChime,
     speak,
-    stopSpeaking,
+    stopSpeaking: stopVoicePlayback,
+    hasPlaybackControl: true,
+    stop: stopVoicePlayback,
+    pause: pauseVoicePlayback,
+    resume: resumeVoicePlayback,
     unlockAudio,
     deliverResponse,
     showHandoffToast,
