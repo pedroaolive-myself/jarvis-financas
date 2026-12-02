@@ -7,7 +7,7 @@
   <title>J.A.R.V.I.S. & Conselho OS</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/jpeg" href="./icon-512.jpg" />
-  <link rel="stylesheet" href="./css/style.css?v=19" />
+  <link rel="stylesheet" href="./css/style.css?v=18" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
@@ -65,6 +65,9 @@
 
         <div class="drawer-group" id="drawerGroupPatrimonio">Patrimônio</div>
         <button class="drawer-btn" data-nav="invest" data-perm="investimentos">📈 Dash de Investimentos & Projeção</button>
+        
+        <div class="drawer-group" id="drawerGroupSaude">Saúde & Bem-Estar</div>
+        <button class="drawer-btn" data-nav="saude" data-perm="ratchet">🩺 Painel Clínico R.A.T.C.H.E.T.</button>
 
         <div class="drawer-group">Central de IAs & Governança</div>
         <button class="drawer-btn" data-nav="jarvis">🧠 Hub do Conselho, Chat & Radar</button>
@@ -758,6 +761,129 @@
         </div>
       </section>
 
+      <!-- 10B. PAINEL CLÍNICO DO R.A.T.C.H.E.T. -->
+      <section id="tab-saude" class="tab hidden">
+        <div class="card" style="border-left:4px solid #06b6d4">
+          <h2>
+            🩺 Prontuário & Perfis Clínicos
+            <div class="actions-row">
+              <button type="button" class="btn-info" onclick="openHealthProfileModal(true)">Editar Prontuário</button>
+              <button type="button" class="btn-ok" onclick="consultRatchetFromPanel()">Consultar R.A.T.C.H.E.T.</button>
+            </div>
+          </h2>
+          <div id="healthProfileBar" class="chips" style="margin-bottom:7px"></div>
+          <div id="hProfileSummary" class="item-sub" style="margin:0"></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi">
+            <span>💧 Hidratação Hoje</span>
+            <strong id="hKpiAgua">0 ml</strong>
+            <div class="bar-bg" style="margin-top:5px"><div id="hAguaBar" class="bar-fill" style="width:0%;background:#06b6d4"></div></div>
+            <small id="hKpiAguaSub">meta: 2500 ml</small>
+          </div>
+          <div class="card kpi">
+            <span>🌙 Último Sono</span>
+            <strong id="hKpiSono">—</strong>
+            <div class="bar-bg" style="margin-top:5px"><div id="hSonoBar" class="bar-fill" style="width:0%;background:#8b5cf6"></div></div>
+            <small id="hKpiSonoSub">meta: 7.5h</small>
+          </div>
+          <div class="card kpi">
+            <span>📖 Hábito / Leitura</span>
+            <strong id="hKpiLeitura">0 min</strong>
+            <div class="bar-bg" style="margin-top:5px"><div id="hLeituraBar" class="bar-fill" style="width:0%;background:#10b981"></div></div>
+            <small id="hKpiLeituraSub">meta: 30 min</small>
+          </div>
+          <div class="card kpi">
+            <span>📅 Próximo Retorno</span>
+            <strong id="hKpiRetorno">Em dia</strong>
+            <small id="hKpiRetornoSub">sem pendências</small>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Registro Rápido (1 Toque)</h2>
+          <div class="quick-health-bar">
+            <button type="button" class="btn-info" onclick="quickLogHealth('HIDRATACAO','Água',250,'ml')">+250 ml Água</button>
+            <button type="button" class="btn-info" onclick="quickLogHealth('HIDRATACAO','Garrafa de água',500,'ml')">+500 ml Água</button>
+            <button type="button" class="btn-ok" onclick="quickLogHealth('SONO','Sono da noite',null,'h')">🌙 Registrar Sono</button>
+            <button type="button" class="btn-ok" onclick="quickLogHealth('HABITO_MENTAL','Leitura',null,'min')">📖 Leitura (min)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Radar Clínico & Alertas</h2>
+          <div id="hRadarList"><p class="item-sub">Nenhum retorno agendado ou sinal de alerta ativo.</p></div>
+        </div>
+
+        <div class="card">
+          <h2>+ Novo Registro Clínico / Bem-Estar</h2>
+          <form id="hForm">
+            <div class="row-2">
+              <div>
+                <label for="hCat">Categoria</label>
+                <select id="hCat">
+                  <option value="SINTOMA">🤒 Sintoma / Quadro</option>
+                  <option value="EXAME">🧪 Exame Laboratorial</option>
+                  <option value="CONSULTA">🩺 Consulta / Retorno</option>
+                  <option value="BIOIMPEDANCIA">⚖️ Bioimpedância / Peso</option>
+                  <option value="ALIMENTACAO">🥗 Alimentação</option>
+                  <option value="HIDRATACAO">💧 Hidratação</option>
+                  <option value="SONO">🌙 Sono</option>
+                  <option value="TREINO">🏃 Treino / Exercício</option>
+                  <option value="HABITO_MENTAL">📖 Hábito / Leitura</option>
+                  <option value="MEDICACAO">💊 Medicação / Suplemento</option>
+                </select>
+              </div>
+              <div>
+                <label for="hData">Data</label>
+                <input id="hData" type="date" required />
+              </div>
+            </div>
+            <label for="hTitulo">Título / Ocorrência</label>
+            <input id="hTitulo" required placeholder="Ex: Febre 38°C, Hemograma, Almoço..." />
+            <div class="row-3">
+              <div><label for="hValor">Medida (opc.)</label><input id="hValor" type="number" step="0.01" placeholder="Ex: 74.5" /></div>
+              <div><label for="hUnidade">Unidade</label><input id="hUnidade" placeholder="ml, h, kg, °C" /></div>
+              <div>
+                <label for="hGrav">Gravidade</label>
+                <select id="hGrav">
+                  <option value="BAIXA">Baixa / Rotina</option>
+                  <option value="MEDIA">Média (Atenção)</option>
+                  <option value="ALTA">Alta (Alerta)</option>
+                  <option value="CRITICA">Crítica (Urgente)</option>
+                </select>
+              </div>
+            </div>
+            <label for="hRetorno">Data de Próximo Retorno / Exame (opcional)</label>
+            <input id="hRetorno" type="date" />
+            <label for="hDetalhes">Detalhes / Observações Clínicas</label>
+            <textarea id="hDetalhes" placeholder="Sintomas associados, resultado de exame, médico, contexto..."></textarea>
+            <button class="btn-primary" type="submit">Salvar no Diário Clínico</button>
+            <div id="hMsg"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>
+            Histórico Clínico
+            <select id="hFilterCat" style="width:auto;padding:4px 8px;font-size:0.74rem">
+              <option value="">Todas as categorias</option>
+              <option value="SINTOMA">Sintomas</option>
+              <option value="EXAME">Exames</option>
+              <option value="CONSULTA">Consultas</option>
+              <option value="BIOIMPEDANCIA">Bioimpedância</option>
+              <option value="ALIMENTACAO">Alimentação</option>
+              <option value="HIDRATACAO">Hidratação</option>
+              <option value="SONO">Sono</option>
+              <option value="TREINO">Treino</option>
+              <option value="HABITO_MENTAL">Hábitos</option>
+              <option value="MEDICACAO">Medicação</option>
+            </select>
+          </h2>
+          <div id="hTimelineList"><p class="item-sub">Nenhum registro ainda.</p></div>
+        </div>
+      </section>
       <!-- 11. PERMISSÕES & TITULARES -->
       <section id="tab-permissoes" class="tab hidden">
         <div class="card">
@@ -769,6 +895,55 @@
       </section>
     </main>
 
+    <!-- MODAL: PRONTUÁRIO CLÍNICO (perfis_saude) -->
+    <div id="healthProfileModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="hpModalTitle">Prontuário Clínico</h3>
+          <button class="btn-ghost" onclick="closeModal('healthProfileModal')">✕</button>
+        </div>
+        <form id="hpForm">
+          <input type="hidden" id="hpId" />
+          <div class="row-2">
+            <div><label for="hpNome">Nome</label><input id="hpNome" required /></div>
+            <div>
+              <label for="hpRelacao">Relação</label>
+              <select id="hpRelacao">
+                <option value="TITULAR">Titular</option>
+                <option value="NOIVA">Noiva / Esposa</option>
+                <option value="FAMILIAR">Familiar</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-3">
+            <div><label for="hpNasc">Nascimento</label><input id="hpNasc" type="date" /></div>
+            <div>
+              <label for="hpSexo">Sexo Biol.</label>
+              <select id="hpSexo"><option value="">—</option><option value="M">Masculino</option><option value="F">Feminino</option></select>
+            </div>
+            <div><label for="hpSangue">Tipo Sang.</label><input id="hpSangue" placeholder="Ex: O+" /></div>
+          </div>
+          <label for="hpAltura">Altura (cm)</label>
+          <input id="hpAltura" type="number" step="0.5" placeholder="Ex: 175" />
+          <label for="hpAlergias">Alergias</label>
+          <input id="hpAlergias" placeholder="Ex: Dipirona, poeira, camarão..." />
+          <label for="hpCronicas">Condições Crônicas / Acompanhamentos</label>
+          <input id="hpCronicas" placeholder="Ex: Rinite, hipertensão..." />
+          <label for="hpMeds">Medicamentos / Suplementos de Uso Contínuo</label>
+          <input id="hpMeds" placeholder="Ex: Vitamina D 2000UI..." />
+          <label for="hpHistFam">Histórico Familiar Relevante</label>
+          <textarea id="hpHistFam" placeholder="Histórico cardiovascular, metabólico, etc."></textarea>
+          <div class="row-3">
+            <div><label for="hpMetaAgua">Água (ml/dia)</label><input id="hpMetaAgua" type="number" value="2500" /></div>
+            <div><label for="hpMetaSono">Sono (h/dia)</label><input id="hpMetaSono" type="number" step="0.5" value="7.5" /></div>
+            <div><label for="hpMetaLeitura">Leitura (min)</label><input id="hpMetaLeitura" type="number" value="30" /></div>
+          </div>
+          <button class="btn-primary" type="submit">Salvar Prontuário</button>
+          <div id="hpMsg"></div>
+        </form>
+      </div>
+    </div>
+    
     <!-- MODAL: CLÁUSULA DO CÓDIGO DE CONDUTA -->
     <div id="clauseModal" class="modal-backdrop hidden">
       <div class="modal-card">
@@ -954,6 +1129,7 @@
   <script src="./js/core.js?v=18"></script>
   <script src="./js/finance.js?v=18"></script>
   <script src="./js/voice.js?v=18"></script>
+  <script src="./js/health.js?v=18"></script>
   <script src="./js/council.js?v=18"></script>
 </body>
 </html>
