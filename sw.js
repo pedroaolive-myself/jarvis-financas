@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jarvis-v18';
+const CACHE_NAME = 'jarvis-v19';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -90,7 +90,8 @@ self.addEventListener('push', (e) => {
 
   const options = {
     body: data.body || 'Nova atualização do Conselho.',
-    icon: new URL('./icon-512.jpg', self.location.href).href,
+   icon: data.icon || new URL('./icon-512.jpg', self.location.href).href,
+badge: new URL('./icon-512.jpg', self.location.href).href,
     badge: new URL('./icon-512.jpg', self.location.href).href,
     tag: data.tag || 'council-pulse',
     renotify: true,
