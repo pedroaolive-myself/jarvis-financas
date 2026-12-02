@@ -14,6 +14,50 @@ window.VoiceHub = (() => {
 
   // Player único destravado no gesto do usuário (evita bloqueio de autoplay no Android)
   const sharedAudio = new Audio();
+  let activePlaySeq = 0;
+let activeStateCb = null;
+
+function notifyPlayState(state) {
+  if (typeof activeStateCb === 'function') {
+    try { activeStateCb(state); } catch {}
+  }
+}
+
+function stopVoicePlayback() {
+  activePlaySeq++;
+  if (typeof sharedAudio !== 'undefined' && sharedAudio) {
+    try {
+      sharedAudio.pause();
+      sharedAudio.currentTime = 0;
+      sharedAudio.onended = null;
+      sharedAudio.onerror = null;
+    } catch {}
+  }
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch {}
+  }
+  notifyPlayState('idle');
+  activeStateCb = null;
+}
+
+function pauseVoicePlayback() {
+  if (typeof sharedAudio !== 'undefined' && sharedAudio && !sharedAudio.paused) {
+    sharedAudio.pause();
+    notifyPlayState('paused');
+    return true;
+  }
+  stopVoicePlayback();
+  return false;
+}
+
+async function resumeVoicePlayback() {
+  if (typeof sharedAudio !== 'undefined' && sharedAudio && sharedAudio.paused && sharedAudio.src) {
+    await sharedAudio.play();
+    notifyPlayState('playing');
+    return true;
+  }
+  return false;
+}
   let lastBlobUrl = null;
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
@@ -323,15 +367,17 @@ window.VoiceHub = (() => {
         const picked = voices.find((v) => (wantMale ? maleRe : femRe).test(v.name)) || voices[wantMale && voices.length > 1 ? 1 : 0];
         if (picked) utter.voice = picked;
       }
+      if (mySeq !== activePlaySeq) return; utter.onend = () => { if (mySeq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; } }; notifyPlayState('playing');
       window.speechSynthesis.speak(utter);
     } catch {}
   }
 
   // Motor Principal: Gemini Neural TTS (5 timbres distintos) -> Fallback local automático
-  async function speak(text, agentMeta, force = false) {
-    if (!force && (attentionMode === 'DORMINDO' || attentionMode === 'FOCO')) return;
-    const clean = stripMarkdown(text);
-    if (!clean) return;
+  async function speak(text, agentMeta, force = false, onStateChange = null) {
+  stopVoicePlayback();
+  activeStateCb = typeof onStateChange === 'function' ? onStateChange : null;
+  const mySeq = ++activePlaySeq;
+  notifyPlayState('loading');
 
     stopSpeaking();
 
@@ -364,7 +410,21 @@ sharedAudio.preservesPitch = true;
 sharedAudio.defaultPlaybackRate = rate;
 sharedAudio.playbackRate = rate;
     
-        await sharedAudio.play();
+       if (mySeq !== activePlaySeq) return;
+  sharedAudio.onended = () => {
+    if (mySeq === activePlaySeq) {
+      notifyPlayState('idle');
+      activeStateCb = null;
+    }
+  };
+  sharedAudio.onerror = () => {
+    if (mySeq === activePlaySeq) {
+      notifyPlayState('idle');
+      activeStateCb = null;
+    }
+  };
+  await sharedAudio.play();
+  if (mySeq === activePlaySeq) notifyPlayState('playing');
         return;
       }
     } catch (err) {
