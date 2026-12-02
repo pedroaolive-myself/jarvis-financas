@@ -103,16 +103,76 @@ window.copyChatMsg = async (mid, btnEl) => {
   if (item) await copyToClipboard(item.text || '', btnEl);
 };
 
+let activeSpeakMid = null;
+
+function clearMsgStopBtn(btnEl) {
+  const bar = btnEl?.parentElement;
+  bar?.querySelector('.msg-stop-btn')?.remove();
+}
+
+window.stopChatMsg = () => {
+  window.VoiceHub?.stop?.();
+};
+
 window.speakChatMsg = async (mid, btnEl) => {
   const item = chatMsgStore.get(mid);
   if (!item || !item.text) return;
+
+  const currentState = btnEl?.dataset?.state || 'idle';
+
+  // Se clicou no mesmo botão enquanto reproduz: pausa
+  if (activeSpeakMid === mid && currentState === 'playing') {
+    window.VoiceHub?.pause?.();
+    return;
+  }
+
+  // Se clicou no mesmo botão enquanto pausado: retoma
+  if (activeSpeakMid === mid && currentState === 'paused') {
+    await window.VoiceHub?.resume?.();
+    return;
+  }
+
+  // Se clicou enquanto ainda estava gerando: cancela
+  if (activeSpeakMid === mid && currentState === 'loading') {
+    window.VoiceHub?.stop?.();
+    return;
+  }
+
   window.VoiceHub?.unlockAudio?.();
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ Gerando...'; }
+  activeSpeakMid = mid;
+
+  const applyBtnState = (st) => {
+    if (!btnEl) return;
+    btnEl.dataset.state = st;
+    if (st === 'loading') {
+      btnEl.textContent = '⏳ Gerando...';
+      if (btnEl.parentElement && !btnEl.parentElement.querySelector('.msg-stop-btn')) {
+        const stopBtn = document.createElement('button');
+        stopBtn.type = 'button';
+        stopBtn.className = 'msg-act-btn msg-stop-btn';
+        stopBtn.textContent = '⏹ Parar';
+        stopBtn.onclick = () => window.stopChatMsg();
+        btnEl.insertAdjacentElement('afterend', stopBtn);
+      }
+    } else if (st === 'playing') {
+      btnEl.textContent = '⏸ Pausar';
+    } else if (st === 'paused') {
+      btnEl.textContent = '▶ Continuar';
+    } else {
+      btnEl.textContent = '🔊 Ouvir';
+      clearMsgStopBtn(btnEl);
+      if (activeSpeakMid === mid) activeSpeakMid = null;
+    }
+  };
+
+  applyBtnState('loading');
   try {
     const meta = getAgentMeta(item.agentSlug || activeAgent);
-    await window.VoiceHub?.speak(item.text, meta, true);
+    await window.VoiceHub?.speak(item.text, meta, true, applyBtnState);
   } finally {
-    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🔊 Ouvir'; }
+    if (!window.VoiceHub?.hasPlaybackControl) {
+      applyBtnState('idle');
+    }
   }
 };
 
