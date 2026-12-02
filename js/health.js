@@ -16,14 +16,18 @@ const HEALTH_CAT_META = {
   CONSULTA:      { ico: '🩺', label: 'Consulta',      unit: '',      placeholder: 'Ex: Clínico geral, nutricionista, dentista' }
 };
 
+let rotinasSaudeCache = [];
+
 async function loadHealthData() {
-  const [pRes, dRes] = await Promise.all([
+  const [pRes, dRes, rRes] = await Promise.all([
     db.from('perfis_saude').select('*').eq('ativo', true).order('criado_em', { ascending: true }),
-    db.from('diario_saude').select('*').order('data_registro', { ascending: false }).order('criado_em', { ascending: false }).limit(150)
+    db.from('diario_saude').select('*').order('data_registro', { ascending: false }).order('criado_em', { ascending: false }).limit(150),
+    db.from('rotinas_proativas').select('*').order('criado_em', { ascending: true })
   ]);
 
   perfisSaudeCache = pRes.data || [];
   diarioSaudeCache = dRes.data || [];
+  rotinasSaudeCache = rRes.data || [];
 
   if (!perfisSaudeCache.some((p) => p.id === activeHealthProfileId)) {
     activeHealthProfileId = perfisSaudeCache[0]?.id || '';
@@ -123,7 +127,7 @@ function renderHealthDashboard() {
       </div>`)
   ].join('');
   radarBox.innerHTML = radarHtml || '<p class="item-sub">Nenhum retorno agendado ou sinal de alerta ativo.</p>';
-
+  renderHealthRoutines();
   renderHealthTimeline(registrosPerfil);
 }
 
@@ -251,6 +255,79 @@ function syncHealthCatDefaults() {
   if (uEl) uEl.value = meta.unit;
   if (tEl) tEl.placeholder = meta.placeholder;
 }
+
+function renderHealthRoutines() {
+  const box = document.getElementById('hRoutinesList');
+  if (!box) return;
+  const active = getActiveHealthProfile();
+  if (!active) { box.innerHTML = ''; return; }
+
+  const list = rotinasSaudeCache.filter((r) =>
+    r.perfil_saude_id === active.id || (!r.perfil_saude_id && r.usuario_id === currentProfile?.id)
+  );
+
+  if (!list.length) {
+    box.innerHTML = `<p class="item-sub">Nenhuma rotina automática vinculada a ${esc(active.nome)}. Peça ao R.A.T.C.H.E.T. no chat para criar seus lembretes.</p>`;
+    return;
+  }
+
+  box.innerHTML = list.map((r) => {
+    const pa = r.payload_acao || {};
+    const doseTxt = pa.valor ? ` · <strong>${pa.valor} ${esc(pa.unidade || '')}</strong> por aviso` : '';
+    const proxTxt = r.proximo_disparo_em ? ` · Próximo: ${brDateTime(r.proximo_disparo_em)}` : '';
+    return `
+      <div class="list-item">
+        <div>
+          <div class="item-title">
+            ${esc(r.titulo)}
+            <span class="badge ${r.ativa ? 'b-ok' : 'b-warn'}">${r.ativa ? 'Ativa' : 'Pausada'}</span>
+          </div>
+          <div class="item-sub">
+            Janela: <strong>${String(r.janela_inicio || '08:00').slice(0, 5)} às ${String(r.janela_fim || '21:30').slice(0, 5)}</strong>
+            · A cada <strong>${r.intervalo_minutos} min</strong>${doseTxt}${proxTxt}
+          </div>
+        </div>
+        <div class="actions-row">
+          <button type="button" class="btn-info" onclick="editHealthRoutine('${r.id}')">Ajustar</button>
+          <button type="button" class="btn-ghost" onclick="toggleHealthRoutine('${r.id}', ${r.ativa ? 'false' : 'true'})">${r.ativa ? 'Pausar' : 'Ativar'}</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+window.toggleHealthRoutine = async (id, nextState) => {
+  const { error } = await db.from('rotinas_proativas').update({ ativa: nextState }).eq('id', id);
+  if (error) return alert(`Erro: ${error.message}`);
+  await loadHealthData();
+};
+
+window.editHealthRoutine = async (id) => {
+  const r = rotinasSaudeCache.find((x) => x.id === id);
+  if (!r) return;
+  const intervalo = prompt('Intervalo entre lembretes (em minutos):', String(r.intervalo_minutos || 120));
+  if (intervalo === null) return;
+  const janela = prompt('Janela de horário (ex: 08:00-21:30):', `${String(r.janela_inicio || '08:00').slice(0, 5)}-${String(r.janela_fim || '21:30').slice(0, 5)}`);
+  if (janela === null) return;
+
+  const mins = Math.max(15, parseInt(intervalo, 10) || 120);
+  const [iniRaw, fimRaw] = janela.split('-').map((s) => s.trim());
+  const pa = { ...(r.payload_acao || {}) };
+
+  if (pa.valor != null) {
+    const novaDose = prompt(`Quantidade por lembrete (${pa.unidade || 'ml'}):`, String(pa.valor));
+    if (novaDose !== null && !isNaN(parseFloat(novaDose))) pa.valor = parseFloat(novaDose);
+  }
+
+  const { error } = await db.from('rotinas_proativas').update({
+    intervalo_minutos: mins,
+    janela_inicio: iniRaw || r.janela_inicio,
+    janela_fim: fimRaw || r.janela_fim,
+    payload_acao: pa
+  }).eq('id', id);
+
+  if (error) return alert(`Erro: ${error.message}`);
+  await loadHealthData();
+};
 
 document.addEventListener('DOMContentLoaded', () => {
   const dEl = document.getElementById('hData');
