@@ -598,11 +598,10 @@ window.CouncilUIV3 = (() => {
     } catch {}
   }
 
-  function decorateChatMessages(chatCard) {
+ function decorateChatMessages(chatCard) {
     if (isMutatingChat) return;
     const container = findChatMessagesContainer(chatCard);
     if (!container) return;
-    container.classList.add('wa-chat-stage');
 
     isMutatingChat = true;
     try {
