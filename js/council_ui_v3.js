@@ -781,7 +781,12 @@ window.CouncilUIV3 = (() => {
 
   // === 4. PAINEL DE GOVERNANÇA MULTI-DOMÍNIO NO MENU (#tab-menu) ===
   async function renderGovernancePanelInMenu() {
-    const menuTab = document.getElementById('tab-menu');
+    const menuTab =
+      document.getElementById('tab-permissoes') ||
+      document.getElementById('tab-config') ||
+      document.getElementById('tab-menu') ||
+      Array.from(document.querySelectorAll('[id^="tab-"]'))
+        .find((el) => /permiss[õo]es|titulares|auditoria/i.test(el.textContent || ''));
     if (!menuTab || typeof db === 'undefined' || !currentProfile?.id) return;
 
     let root = document.getElementById('councilGovernanceRoot');
