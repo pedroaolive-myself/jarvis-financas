@@ -53,11 +53,19 @@ function ensureGlobalResponsiveStyles() {
       --aura-glow: rgba(6, 182, 212, 0.16);
     }
     .aura-card {
-      background: linear-gradient(145deg, var(--aura-bg), rgba(13, 18, 30, 0.88)) !important;
+      background: linear-gradient(145deg, var(--aura-bg), var(--card, rgba(13, 18, 30, 0.92))) !important;
       border: 1px solid var(--aura-border) !important;
       box-shadow: 0 8px 24px -10px var(--aura-glow);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
+    }
+    #tab-saude svg text {
+      fill: var(--text, #e2e8f0) !important;
+    }
+    #tab-saude svg circle[stroke*="255,255,255"],
+    #tab-saude svg polygon[stroke*="255,255,255"],
+    #tab-saude svg line[stroke*="255,255,255"] {
+      stroke: var(--border, rgba(148, 163, 184, 0.35)) !important;
     }
     .cockpit-grid-3 {
       display: grid;
@@ -2436,7 +2444,7 @@ function renderHealthDashboard() {
         <h2>🩺 Cockpit Clínico R.A.T.C.H.E.T. (${_escH(active.nome)})</h2>
         <div class="actions-row">
           <button type="button" class="btn-info" onclick="openHealthProfileModal()">Editar Prontuário & Medidas</button>
-          <button type="button" class="btn-ghost" onclick="typeof selectAgent==='function' && selectAgent('ratchet'); typeof showTab==='function' && showTab('conselho')">Consultar R.A.T.C.H.E.T.</button>
+          <button type="button" class="btn-ghost" onclick="if(typeof selectAgent==='function') selectAgent('ratchet'); const navBtn=document.querySelector('[data-tab=&quot;conselho&quot;], [onclick*=&quot;conselho&quot;]'); if(navBtn) navBtn.click(); else if(typeof showTab==='function') showTab('conselho'); window.scrollTo({top:0,behavior:'smooth'});">Consultar R.A.T.C.H.E.T.</button>
         </div>
       </div>
       <div class="actions-row" style="margin-top:8px;flex-wrap:wrap">${pillsHtml}</div>
