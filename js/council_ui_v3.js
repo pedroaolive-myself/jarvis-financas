@@ -119,10 +119,39 @@ window.CouncilUIV3 = (() => {
       .wa-chat-card-clean {
         background: transparent !important;
       }
-      .wa-chat-stage {
+     .wa-chat-stage {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(148,163,184,.28) transparent;
+      }
+      .wa-chat-stage::-webkit-scrollbar,
+      .wa-composer-row textarea::-webkit-scrollbar {
+        width: 5px;
+      }
+      .wa-chat-stage::-webkit-scrollbar-track,
+      .wa-composer-row textarea::-webkit-scrollbar-track {
+        background: transparent !important;
+      }
+      .wa-chat-stage::-webkit-scrollbar-thumb,
+      .wa-composer-row textarea::-webkit-scrollbar-thumb {
+        background: rgba(148,163,184,.28);
+        border-radius: 999px;
+      }
+      .wa-chat-stage::-webkit-scrollbar-thumb:hover,
+      .wa-composer-row textarea::-webkit-scrollbar-thumb:hover {
+        background: rgba(148,163,184,.5);
+      }
+      .wa-chat-stage::-webkit-scrollbar-button,
+      .wa-composer-row textarea::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+      .wa-composer-row textarea {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(148,163,184,.28) transparent;
       }
       .wa-actions-popover {
         position: absolute;
