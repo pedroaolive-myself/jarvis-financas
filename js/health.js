@@ -190,6 +190,22 @@ async function loadHealthData() {
   renderHealthDashboard();
 }
 
+window.goToRatchetChat = () => {
+  const navBtn =
+    document.querySelector('[data-tab="jarvis"], [data-tab="conselho"]') ||
+    Array.from(document.querySelectorAll('nav button, footer button, button, a'))
+      .find((el) => /^\s*(?:🧠\s*)?conselho\s*$/i.test((el.textContent || '').trim()));
+  if (navBtn) {
+    navBtn.click();
+  } else if (typeof showTab === 'function') {
+    showTab('jarvis');
+  }
+  setTimeout(() => {
+    if (typeof selectAgent === 'function') selectAgent('ratchet');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, 80);
+};
+
 window.selectHealthProfile = (id) => {
   userManuallySwitchedProfile = true;
   activeHealthProfileId = id;
@@ -943,23 +959,26 @@ window.openHealthProfileModal = () => {
 };
 
 window.saveHealthProfileModal = async (profileId) => {
+  const modal = document.getElementById('healthProfileEditorModal');
+  if (!modal) return;
+  const q = (id) => modal.querySelector(`#${id}`);
   const active = perfisSaudeCache.find((p) => p.id === profileId) || getActiveHealthProfile();
   const numOrNull = (id) => {
-    const v = parseFloat(String(document.getElementById(id)?.value || '').replace(',', '.'));
+    const v = parseFloat(String(q(id)?.value || '').replace(',', '.'));
     return Number.isFinite(v) ? v : null;
   };
 
-  const nasc = document.getElementById('hpNasc')?.value || null;
-  const sexo = document.getElementById('hpSexo')?.value || null;
+  const nasc = q('hpNasc')?.value || null;
+  const sexo = q('hpSexo')?.value || null;
   const alt = numOrNull('hpAltura');
   const env = numOrNull('hpEnverg');
-  const abd = document.getElementById('hpAbd')?.value || 'PADRAO';
-  const sangue = document.getElementById('hpSangue')?.value?.trim() || null;
-  const colTipo = document.getElementById('hpColunaTipo')?.value || 'NENHUM';
+  const abd = q('hpAbd')?.value || 'PADRAO';
+  const sangue = q('hpSangue')?.value?.trim() || null;
+  const colTipo = q('hpColunaTipo')?.value || 'NENHUM';
   const colGraus = numOrNull('hpColunaGraus') || 0;
-  const alergias = document.getElementById('hpAlergias')?.value?.trim() || null;
-  const condicoes = document.getElementById('hpCondicoes')?.value?.trim() || null;
-  const fam = document.getElementById('hpFam')?.value?.trim() || null;
+  const alergias = q('hpAlergias')?.value?.trim() || null;
+  const condicoes = q('hpCondicoes')?.value?.trim() || null;
+  const fam = q('hpFam')?.value?.trim() || null;
 
   const peso = numOrNull('hpPeso');
   const liqPct = numOrNull('hpLiquidoPct');
@@ -987,7 +1006,7 @@ window.saveHealthProfileModal = async (profileId) => {
     metas.agua_ml_dia = Math.round((peso * 35) / 50) * 50;
   }
 
-  const { error } = await db.from('perfis_saude').update({
+  const { data: updatedRows, error } = await db.from('perfis_saude').update({
     data_nascimento: nasc,
     sexo_biologico: sexo,
     altura_cm: alt,
@@ -1002,9 +1021,12 @@ window.saveHealthProfileModal = async (profileId) => {
     historico_familiar: fam,
     metas_saude: metas,
     atualizado_em: new Date().toISOString()
-  }).eq('id', profileId);
+  }).eq('id', profileId).select('id');
 
   if (error) return alert(`Erro ao salvar prontuário: ${error.message}`);
+  if (!updatedRows || !updatedRows.length) {
+    return alert('O Supabase não gravou a linha (verifique a política RLS de UPDATE em perfis_saude).');
+  }
 
   const hasAnyMeasure = peso !== null || Object.values(extras).some((v) => v !== null);
   if (hasAnyMeasure) {
@@ -2444,7 +2466,7 @@ function renderHealthDashboard() {
         <h2>🩺 Cockpit Clínico R.A.T.C.H.E.T. (${_escH(active.nome)})</h2>
         <div class="actions-row">
           <button type="button" class="btn-info" onclick="openHealthProfileModal()">Editar Prontuário & Medidas</button>
-          <button type="button" class="btn-ghost" onclick="if(typeof selectAgent==='function') selectAgent('ratchet'); const navBtn=document.querySelector('[data-tab=&quot;conselho&quot;], [onclick*=&quot;conselho&quot;]'); if(navBtn) navBtn.click(); else if(typeof showTab==='function') showTab('conselho'); window.scrollTo({top:0,behavior:'smooth'});">Consultar R.A.T.C.H.E.T.</button>
+          <button type="button" class="btn-ghost" onclick="goToRatchetChat()">Consultar R.A.T.C.H.E.T.</button>
         </div>
       </div>
       <div class="actions-row" style="margin-top:8px;flex-wrap:wrap">${pillsHtml}</div>
