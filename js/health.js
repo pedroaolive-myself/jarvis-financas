@@ -1144,7 +1144,7 @@ window.openMealLogModal = () => {
       </div>
       <div style="margin-top:8px">
         <label class="item-sub">Foto do Prato / Lanche (Câmera ou Galeria)</label>
-        <input id="mlFoto" type="file" accept="image/*" capture="environment" style="width:100%"/>
+        <input id="mlFoto" type="file" accept="image/*" style="width:100%"/>
       </div>
       <div style="margin-top:8px">
         <label class="item-sub">Descrição dos Alimentos & Quantidades</label>
@@ -2260,7 +2260,7 @@ function renderHealthDashboard() {
 
   // Nutrição hoje
   const nutTargets = computeNutritionalTargets(active, lifecycle, pesoKg);
-  const mealsToday = registrosPerfil.filter((r) => r.categoria === 'REFEICAO' && r.data_registro === hoje);
+  const mealsToday = registrosPerfil.filter((r) => ['REFEICAO', 'ALIMENTACAO'].includes(String(r.categoria || '').toUpperCase()) && r.data_registro === hoje);
   const sumKcal = Math.round(mealsToday.reduce((a, r) => a + Number(r.dados_extras?.kcal ?? r.valor_numerico ?? 0), 0));
   const sumProt = Math.round(mealsToday.reduce((a, r) => a + Number(r.dados_extras?.proteina_g ?? r.valor_secundario ?? 0), 0));
   const sumCarb = Math.round(mealsToday.reduce((a, r) => a + Number(r.dados_extras?.carbo_g ?? 0), 0));
