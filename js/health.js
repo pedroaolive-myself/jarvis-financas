@@ -291,48 +291,52 @@ const SEMANTIC_REGIONS_3D = {
 
 function detectActiveHotspots(profile, registros) {
   const alerts = new Map();
+  const resolvedSet = new Set();
 
-  // 1. Prioridade máxima: Mapa de Calor Semântico gravado diretamente pela IA no perfil
-  if (Array.isArray(profile.mapa_calor_anatomico)) {
-    for (const item of profile.mapa_calor_anatomico) {
-      const regKey = String(item.regiao || '').toLowerCase();
-      const spec = SEMANTIC_REGIONS_3D[regKey];
-      if (spec) {
-        alerts.set(regKey, {
-          id: regKey,
-          ...spec,
-          motivo: item.motivo || spec.label,
-          tipoSinal: item.tipo || 'INFLAMACAO_DOR', // INFLAMACAO_DOR | FADIGA_MUSCULAR | RECUPERACAO
-          severidade: item.severidade || 'MEDIA'
-        });
-      }
-    }
-  }
-
-  // 2. Varredura recente (últimos 10 dias) usando tags semânticas da IA + fallback seguro por palavra inteira (\b)
   const cutoff = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
   const recentes = registros.filter((r) => String(r.data_registro || '') >= cutoff);
 
+  const recoveryRe = /\b(recuperad[ao]|resolvid[ao]|resolu[cç][aã]o|melhorou|melhorei|sem sintomas|al[ií]vio completo|desapareceu|sumiu)\b/i;
+
+  // 1. Varre os registros do mais recente para o mais antigo para identificar regiões resolvidas e ativas
   for (const r of recentes) {
+    const extResolv = Array.isArray(r.dados_extras?.regioes_resolvidas) ? r.dados_extras.regioes_resolvidas : [];
+    extResolv.forEach((tag) => resolvedSet.add(String(tag).toLowerCase()));
+
+    const fullTxt = `${r.titulo || ''} ${r.detalhes || ''}`;
+    if (recoveryRe.test(fullTxt)) {
+      if (/\b(abd[oô]men|abdominal|barriga|gases|est[oô]mago|g[aá]stric[ao]|estufamento)\b/i.test(fullTxt)) {
+        resolvedSet.add('abdomen_inferior_pelve');
+        resolvedSet.add('abdomen_superior');
+      }
+      if (/\b(cabe[cç]a|cefaleia|febril|febre|enxaqueca)\b/i.test(fullTxt) && !/persistindo.*(cabe[cç]a|cefaleia)/i.test(fullTxt)) {
+        resolvedSet.add('cabeca_craniana');
+      }
+      if (/\b(olhos?|ocular|retro[- ]?orbit[aá]ri[ao])\b/i.test(fullTxt) && !/persistindo.*(olho|ocular|retro)/i.test(fullTxt)) {
+        resolvedSet.add('cabeca_ocular');
+      }
+    }
+
     const isHighBp = r.categoria === 'PRESSAO_ARTERIAL' && Number(r.valor_numerico || 0) >= 135;
     const isSymptom = r.categoria === 'SINTOMA' || r.gravidade === 'ALTA' || r.gravidade === 'MEDIA' || isHighBp;
-    if (!isSymptom) continue;
+    if (!isSymptom || String(r.gravidade || '').toUpperCase() === 'RESOLVIDA') continue;
 
     // Tags semânticas estruturadas salvas pelo R.A.T.C.H.E.T.
     const semTags = Array.isArray(r.regioes_semanticas) ? r.regioes_semanticas : [];
     if (semTags.length) {
-      for (const tag of semTags) {
-        const spec = SEMANTIC_REGIONS_3D[String(tag).toLowerCase()];
-        if (spec && !alerts.has(tag)) {
+      for (const rawTag of semTags) {
+        const tag = String(rawTag).toLowerCase();
+        const spec = SEMANTIC_REGIONS_3D[tag];
+        if (spec && !resolvedSet.has(tag) && !alerts.has(tag)) {
           alerts.set(tag, { id: tag, ...spec, motivo: r.titulo, tipoSinal: 'INFLAMACAO_DOR', severidade: r.gravidade || 'MEDIA' });
         }
       }
       continue;
     }
 
-    // Fallback seguro com delimitador de palavra inteira (\b)
+    // Fallback seguro com delimitador de palavra inteira (\b), ignorando regiões já resolvidas
     const txt = `${r.titulo || ''} ${r.detalhes || ''} ${r.regiao_anatomica || ''}`;
-    if (isHighBp && !alerts.has('nuca_cervical')) {
+    if (isHighBp && !resolvedSet.has('nuca_cervical') && !alerts.has('nuca_cervical')) {
       alerts.set('nuca_cervical', {
         id: 'nuca_cervical',
         ...SEMANTIC_REGIONS_3D.nuca_cervical,
@@ -342,13 +346,31 @@ function detectActiveHotspots(profile, registros) {
       });
     }
     for (const [key, spec] of Object.entries(SEMANTIC_REGIONS_3D)) {
-      if (spec.re.test(txt) && !alerts.has(key)) {
+      if (resolvedSet.has(key) || alerts.has(key)) continue;
+      if (spec.re.test(txt)) {
         alerts.set(key, {
           id: key,
           ...spec,
           motivo: r.titulo,
           tipoSinal: /fadiga|c[aã]imbra|muscular/i.test(txt) ? 'FADIGA_MUSCULAR' : 'INFLAMACAO_DOR',
           severidade: r.gravidade || 'MEDIA'
+        });
+      }
+    }
+  }
+
+  // 2. Mescla o mapa de calor ativo do perfil (respeitando regiões já marcadas como resolvidas)
+  if (Array.isArray(profile.mapa_calor_anatomico)) {
+    for (const item of profile.mapa_calor_anatomico) {
+      const regKey = String(item.regiao || '').toLowerCase();
+      const spec = SEMANTIC_REGIONS_3D[regKey];
+      if (spec && !resolvedSet.has(regKey) && !alerts.has(regKey)) {
+        alerts.set(regKey, {
+          id: regKey,
+          ...spec,
+          motivo: item.motivo || spec.label,
+          tipoSinal: item.tipo || 'INFLAMACAO_DOR',
+          severidade: item.severidade || 'MEDIA'
         });
       }
     }
@@ -656,24 +678,19 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
     avatarGroup.add(herniaMesh);
   }
 
-  if (adaptada && hasConstipation) {
-    const distMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.26 });
-    const distMesh = new THREE.Mesh(new THREE.SphereGeometry(waistR * 0.92, 20, 18), distMat);
-    distMesh.position.set(0, 0.03, 0.04);
-    avatarGroup.add(distMesh);
-  }
-
-  // 7. Mapa de Calor Clínico 3D (Inflamação/Dor = Vermelho, Fadiga = Âmbar, Recuperação = Esmeralda)
+// 7. Mapa de Calor Clínico 3D — Pontos Holográficos Precisos e Discretos
   const hotspotsMeshes = [];
   if (mostrarSinais && activeSpots.length) {
     activeSpots.forEach((spot) => {
       const sHex = spot.tipoSinal === 'RECUPERACAO' ? 0x10b981 : spot.tipoSinal === 'FADIGA_MUSCULAR' ? 0xf59e0b : 0xef4444;
-      const hMat = new THREE.MeshBasicMaterial({ color: sHex, transparent: true, opacity: 0.76 });
-      const hMesh = new THREE.Mesh(new THREE.SphereGeometry(spot.r, 20, 20), hMat);
+      const coreR = Math.min(0.038, Math.max(0.024, (spot.r || 0.08) * 0.36));
+
+      const hMat = new THREE.MeshBasicMaterial({ color: sHex, transparent: true, opacity: 0.85 });
+      const hMesh = new THREE.Mesh(new THREE.SphereGeometry(coreR, 18, 18), hMat);
       hMesh.position.set(spot.pos[0], spot.pos[1], spot.pos[2]);
 
-      const haloMat = new THREE.MeshBasicMaterial({ color: sHex, transparent: true, opacity: 0.28 });
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(spot.r * 1.5, 20, 20), haloMat);
+      const haloMat = new THREE.MeshBasicMaterial({ color: sHex, transparent: true, opacity: 0.22 });
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(coreR * 1.75, 18, 18), haloMat);
       hMesh.add(halo);
 
       avatarGroup.add(hMesh);
