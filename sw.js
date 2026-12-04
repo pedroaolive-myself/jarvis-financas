@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jarvis-v22';
+const CACHE_NAME = 'jarvis-v28';
 const CORE_ASSETS = [
   './',
   './index.html',
