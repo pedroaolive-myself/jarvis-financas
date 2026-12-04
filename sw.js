@@ -3,12 +3,12 @@ const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=22',
-  './js/core.js?v=22',
-  './js/finance.js?v=22',
-  './js/voice.js?v=22',
-  './js/health.js?v=22',
-  './js/council.js?v=22'
+  './css/style.css?v=28',
+  './js/core.js?v=28',
+  './js/finance.js?v=28',
+  './js/voice.js?v=28',
+  './js/health.js?v=28',
+  './js/council.js?v=28'
 ];
 
 self.addEventListener('install', (e) => {
