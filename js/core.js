@@ -346,7 +346,43 @@ function renderBankSwatches(containerId, inputId) {
 
 // === EDGE FUNCTION ===
 async function callJarvisBrain(body) {
-  const { data, error } = await db.functions.invoke(EDGE_FN_NAME, { body });
+  const getValidToken = async (forceRefresh = false) => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    let { data: { session } } = await db.auth.getSession();
+
+    // Renova preventivamente se não houver token ou se faltar menos de 60s para expirar
+    if (forceRefresh || !session?.access_token || (session.expires_at && session.expires_at <= nowSec + 60)) {
+      const { data: refreshed } = await db.auth.refreshSession();
+      if (refreshed?.session?.access_token) {
+        session = refreshed.session;
+      }
+    }
+    return session?.access_token || null;
+  };
+
+  let token = await getValidToken(false);
+  if (!token) {
+    throw new Error('Sessão expirada no aparelho. Clique em "Sair" e faça login novamente.');
+  }
+
+  let { data, error } = await db.functions.invoke(EDGE_FN_NAME, {
+    body,
+    headers: { Authorization: `Bearer ${token}` }
+  });
+
+  // Retentativa silenciosa única caso o relógio do celular tenha atrasado o vencimento do JWT
+  if (error?.context?.status === 401) {
+    const freshToken = await getValidToken(true);
+    if (freshToken) {
+      const retry = await db.functions.invoke(EDGE_FN_NAME, {
+        body,
+        headers: { Authorization: `Bearer ${freshToken}` }
+      });
+      data = retry.data;
+      error = retry.error;
+    }
+  }
+
   if (error) {
     let msg = error.message || 'Erro ao chamar jarvis_brain.';
     try {
@@ -367,13 +403,16 @@ async function callJarvisBrain(body) {
     } catch {}
     throw new Error(msg);
   }
+
   if (data?.error) throw new Error(data.error);
+
   if (data?.indicadores_bcb?.cdi_anualizado_aa?.valor) {
     const cdiVal = Number(data.indicadores_bcb.cdi_anualizado_aa.valor);
     localStorage.setItem('jarvis_last_cdi', String(cdiVal));
     const el = document.getElementById('simCdi');
     if (el) el.value = cdiVal.toFixed(2);
   }
+
   return data;
 }
 
