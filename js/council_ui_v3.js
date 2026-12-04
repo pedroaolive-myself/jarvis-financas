@@ -116,8 +116,13 @@ window.CouncilUIV3 = (() => {
         background: rgba(148,163,184,.16) !important;
         color: var(--text, #fff) !important;
       }
+      .wa-chat-card-clean {
+        background: transparent !important;
+      }
       .wa-chat-stage {
-        background: #050608 !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
       }
       .wa-actions-popover {
         position: absolute;
@@ -602,6 +607,8 @@ window.CouncilUIV3 = (() => {
     if (isMutatingChat) return;
     const container = findChatMessagesContainer(chatCard);
     if (!container) return;
+    chatCard.classList.add('wa-chat-card-clean');
+    container.classList.add('wa-chat-stage');
 
     isMutatingChat = true;
     try {
