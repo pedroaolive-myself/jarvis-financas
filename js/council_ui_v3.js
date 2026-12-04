@@ -116,21 +116,28 @@ window.CouncilUIV3 = (() => {
         background: rgba(148,163,184,.16) !important;
         color: var(--text, #fff) !important;
       }
+      .wa-chat-stage {
+        background: #050608 !important;
+      }
       .wa-actions-popover {
         position: absolute;
-        right: 0;
+        left: 0;
+        right: auto;
         bottom: 28px;
-        z-index: 50;
-        background: var(--card, #111827);
-        border: 1px solid var(--border, rgba(148,163,184,.35));
+        z-index: 120;
+        background: #141821;
+        border: 1px solid rgba(148,163,184,.35);
         border-radius: 10px;
         padding: 5px;
         display: none;
         flex-direction: column;
         gap: 4px;
-        min-width: 148px;
-        box-shadow: 0 10px 28px rgba(0,0,0,.45);
+        min-width: 158px;
+        box-shadow: 0 10px 28px rgba(0,0,0,.65);
       }
+      .wa-actions-popover.open-right { left: 0; right: auto; }
+      .wa-actions-popover.open-left { right: 0; left: auto; }
+      .wa-actions-popover.open-down { top: 28px; bottom: auto; }
       .wa-actions-popover.open { display: flex !important; }
       .wa-actions-popover button {
         width: 100% !important;
@@ -183,6 +190,12 @@ window.CouncilUIV3 = (() => {
         padding: 9px 12px !important;
         border-radius: 18px !important;
         line-height: 1.35 !important;
+        background: #272b33 !important;
+        color: #f1f5f9 !important;
+        border: 1px solid #3f4552 !important;
+      }
+      .wa-composer-row textarea::placeholder {
+        color: #9ca3af !important;
       }
       .wa-circle-btn {
         width: 42px !important;
@@ -589,6 +602,7 @@ window.CouncilUIV3 = (() => {
     if (isMutatingChat) return;
     const container = findChatMessagesContainer(chatCard);
     if (!container) return;
+    container.classList.add('wa-chat-stage');
 
     isMutatingChat = true;
     try {
@@ -630,7 +644,16 @@ window.CouncilUIV3 = (() => {
           e.stopPropagation();
           const wasOpen = pop.classList.contains('open');
           document.querySelectorAll('.wa-actions-popover.open').forEach((p) => p.classList.remove('open'));
-          if (!wasOpen) pop.classList.add('open');
+          if (!wasOpen) {
+            const btnRect = dots.getBoundingClientRect();
+            const boxRect = container.getBoundingClientRect();
+            const isLeftHalf = (btnRect.left - boxRect.left) < (boxRect.width / 2);
+            const nearTop = (btnRect.top - boxRect.top) < 170;
+            pop.classList.toggle('open-right', isLeftHalf);
+            pop.classList.toggle('open-left', !isLeftHalf);
+            pop.classList.toggle('open-down', nearTop);
+            pop.classList.add('open');
+          }
         });
 
         wrap.appendChild(dots);
