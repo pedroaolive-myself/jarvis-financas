@@ -1,4 +1,4 @@
-// === MÓDULO DE VOZ NEURAL (5 TIMBRES), ATENÇÃO SINCRONIZADA (SARA), WEB PUSH & HANDOFF ===
+// === MÓDULO DE VOZ NEURAL (5 TIMBRES CALIBRADOS), ATENÇÃO SINCRONIZADA, PUSH & HANDOFF ===
 window.VoiceHub = (() => {
   const ATTENTION_MODES = ['LIVRE', 'FOCO', 'DORMINDO'];
   const ATTENTION_META = {
@@ -12,12 +12,19 @@ window.VoiceHub = (() => {
   let isListening = false;
   let toastTimer = null;
 
-  // Player único destravado no gesto do usuário (evita bloqueio de autoplay no Android)
   const sharedAudio = new Audio();
   let activePlaySeq = 0;
   let activeStateCb = null;
   let lastBlobUrl = null;
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  // Pré-carrega lista de vozes do navegador para evitar array vazio no 1º clique
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    } catch {}
+  }
 
   function notifyPlayState(state) {
     if (typeof activeStateCb === 'function') {
@@ -27,14 +34,12 @@ window.VoiceHub = (() => {
 
   function stopVoicePlayback() {
     activePlaySeq++;
-    if (typeof sharedAudio !== 'undefined' && sharedAudio) {
-      try {
-        sharedAudio.pause();
-        sharedAudio.currentTime = 0;
-        sharedAudio.onended = null;
-        sharedAudio.onerror = null;
-      } catch {}
-    }
+    try {
+      sharedAudio.pause();
+      sharedAudio.currentTime = 0;
+      sharedAudio.onended = null;
+      sharedAudio.onerror = null;
+    } catch {}
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch {}
     }
@@ -43,7 +48,7 @@ window.VoiceHub = (() => {
   }
 
   function pauseVoicePlayback() {
-    if (typeof sharedAudio !== 'undefined' && sharedAudio && !sharedAudio.paused) {
+    if (!sharedAudio.paused && sharedAudio.src && sharedAudio.src !== SILENT_WAV) {
       sharedAudio.pause();
       notifyPlayState('paused');
       return true;
@@ -53,7 +58,7 @@ window.VoiceHub = (() => {
   }
 
   async function resumeVoicePlayback() {
-    if (typeof sharedAudio !== 'undefined' && sharedAudio && sharedAudio.paused && sharedAudio.src) {
+    if (sharedAudio.paused && sharedAudio.src && sharedAudio.src !== SILENT_WAV) {
       await sharedAudio.play();
       notifyPlayState('playing');
       return true;
@@ -83,11 +88,11 @@ window.VoiceHub = (() => {
     const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
     writeStr(0, 'RIFF');
     v.setUint32(4, 36 + pcmBytes.byteLength, true);
-    v.setUint8(8, 87); v.setUint8(9, 65); v.setUint8(10, 86); v.setUint8(11, 69); // WAVE
+    writeStr(8, 'WAVE');
     writeStr(12, 'fmt ');
     v.setUint32(16, 16, true);
-    v.setUint16(20, 1, true); // PCM
-    v.setUint16(22, 1, true); // Mono
+    v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true);
     v.setUint32(24, sampleRate, true);
     v.setUint32(28, sampleRate * 2, true);
     v.setUint16(32, 2, true);
@@ -197,22 +202,22 @@ window.VoiceHub = (() => {
     } catch (err) {
       statusEl.textContent = 'Erro ao checar SW';
       statusEl.className = 'badge b-danger';
-      showMsg('pushMsg', `Diagnóstico SW: ${err.message}`, false);
+      if (typeof showMsg === 'function') showMsg('pushMsg', `Diagnóstico SW: ${err.message}`, false);
     }
   }
 
   async function enablePushAlerts() {
-    if (!currentProfile?.id) return showMsg('pushMsg', 'Faça login com perfil vinculado primeiro.', false);
+    if (!currentProfile?.id) return typeof showMsg === 'function' && showMsg('pushMsg', 'Faça login com perfil vinculado primeiro.', false);
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      return showMsg('pushMsg', 'Este navegador não suporta Web Push.', false);
+      return typeof showMsg === 'function' && showMsg('pushMsg', 'Este navegador não suporta Web Push.', false);
     }
 
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') {
-      return showMsg('pushMsg', `Permissão de notificação está "${perm}" no aparelho.`, false);
+      return typeof showMsg === 'function' && showMsg('pushMsg', `Permissão de notificação está "${perm}" no aparelho.`, false);
     }
 
-    showMsg('pushMsg', 'Registrando chave criptográfica deste aparelho...', true);
+    if (typeof showMsg === 'function') showMsg('pushMsg', 'Registrando chave criptográfica deste aparelho...', true);
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
       await reg.update().catch(() => {});
@@ -221,7 +226,7 @@ window.VoiceHub = (() => {
       const swVer = await getActiveSwVersion(reg);
       const swNum = Number((swVer || '').match(/jarvis-v(\d+)/)?.[1] || 0);
       if (swNum < 14) {
-        showMsg('pushMsg', `Motor ainda em "${swVer}". Feche o app completamente e abra novamente.`, false);
+        if (typeof showMsg === 'function') showMsg('pushMsg', `Motor ainda em "${swVer}". Feche o app completamente e abra novamente.`, false);
         refreshPushStatusUI();
         return;
       }
@@ -255,17 +260,17 @@ window.VoiceHub = (() => {
 
       if (dbErr) throw new Error(dbErr.message);
 
-      showMsg('pushMsg', `Alertas ativados em ${label} (${swVer})!`, true);
+      if (typeof showMsg === 'function') showMsg('pushMsg', `Alertas ativados em ${label} (${swVer})!`, true);
       refreshPushStatusUI();
     } catch (err) {
-      showMsg('pushMsg', `Erro ao ativar: ${err.message}`, false);
+      if (typeof showMsg === 'function') showMsg('pushMsg', `Erro ao ativar: ${err.message}`, false);
     }
   }
 
   async function testLocalNotification() {
     if (Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
-      if (p !== 'granted') return showMsg('pushMsg', 'Permissão de notificação negada no Android.', false);
+      if (p !== 'granted') return typeof showMsg === 'function' && showMsg('pushMsg', 'Permissão de notificação negada no Android.', false);
     }
     try {
       const reg = await navigator.serviceWorker.ready;
@@ -277,26 +282,26 @@ window.VoiceHub = (() => {
         renotify: true,
         actions: [{ action: 'confirmar', title: '✅ Já bebi' }, { action: 'adiar', title: '⏰ +20 min' }]
       });
-      showMsg('pushMsg', 'Aviso local disparado!', true);
+      if (typeof showMsg === 'function') showMsg('pushMsg', 'Aviso local disparado!', true);
     } catch (err) {
-      showMsg('pushMsg', `Falha no aviso local: ${err.message}`, false);
+      if (typeof showMsg === 'function') showMsg('pushMsg', `Falha no aviso local: ${err.message}`, false);
     }
   }
 
   async function testPushAlert() {
-    showMsg('pushMsg', 'Disparando pulso real via servidor (FCM)...', true);
+    if (typeof showMsg === 'function') showMsg('pushMsg', 'Disparando pulso real via servidor (FCM)...', true);
     try {
       const { data, error } = await db.functions.invoke('council_pulse', {
         body: { acao: 'teste_push' }
       });
       if (error || data?.error) throw new Error(error?.message || data?.error);
       if (data?.sem_assinatura || !data?.enviados) {
-        showMsg('pushMsg', 'Nenhum aparelho ativo encontrado. Clique em "Ativar neste Aparelho" primeiro.', false);
-      } else {
+        if (typeof showMsg === 'function') showMsg('pushMsg', 'Nenhum aparelho ativo encontrado. Clique em "Ativar neste Aparelho" primeiro.', false);
+      } else if (typeof showMsg === 'function') {
         showMsg('pushMsg', `Push enviado via FCM para ${data.enviados} aparelho(s)!`, true);
       }
     } catch (err) {
-      showMsg('pushMsg', `Erro no teste: ${err.message}`, false);
+      if (typeof showMsg === 'function') showMsg('pushMsg', `Erro no teste: ${err.message}`, false);
     }
   }
 
@@ -306,14 +311,22 @@ window.VoiceHub = (() => {
     }
   }
 
-  function stripMarkdown(md) {
+  function stripMarkdownForSpeech(md) {
     return String(md || '')
       .replace(/```[\s\S]*?```/g, ' bloco de código. ')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/!\[.*?\]\(.*?\)/g, '')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-      .replace(/^#{1,6}\s+/gm, '')
-      .replace(/[*_~>-]+/g, ' ')
+      .replace(/^#{1,6}\s+(.+)$/gm, '$1.')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/^\s*[-*•]\s+(.+?)(?<![.!?;:…])\s*$/gm, '$1;')
+      .replace(/^\s*[-*•]\s+/gm, '')
+      .replace(/([^\s.!?;:…])\s*\n+/g, '$1. ')
+      .replace(/:\s*\n+/g, ': ')
+      .replace(/\brealize\b/gi, 'realíze')
+      .replace(/[*_>#]+/g, ' ')
+      .replace(/\s*;\s*\./g, '.')
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -323,7 +336,7 @@ window.VoiceHub = (() => {
     if (!force && attentionMode === 'DORMINDO') return;
     if (!force && attentionMode === 'FOCO' && !document.hidden) return;
     try {
-      const clean = stripMarkdown(body).slice(0, 180);
+      const clean = stripMarkdownForSpeech(body).slice(0, 180);
       const agentIcon = typeof getAgentMeta === 'function'
         ? (getAgentMeta(activeAgent)?.visual_config?.avatar_2d_url || './icon-512.jpg')
         : './icon-512.jpg';
@@ -341,7 +354,7 @@ window.VoiceHub = (() => {
     } catch {}
   }
 
-  // Fallback local diferenciado por gênero/pitch caso o TTS neural esteja indisponível
+  // Fallback local do navegador: nunca seleciona voz feminina para agentes masculinos
   function speakBrowserFallback(clean, agentMeta) {
     if (!('speechSynthesis' in window) || !clean) {
       notifyPlayState('idle');
@@ -354,49 +367,44 @@ window.VoiceHub = (() => {
       const vz = agentMeta?.voz_config || {};
       const slug = agentMeta?.slug || 'jarvis';
       const wantMale = vz.genero ? vz.genero === 'M' : slug !== 'athena';
-      const defaultPitch = { athena: 0.96, jarvis: 0.92, ratchet: 1.02, alfred: 0.85, poseidon: 0.72 }[slug] || 1.0;
+      const defaultPitch = { athena: 0.96, jarvis: 0.90, ratchet: 0.96, alfred: 0.78, poseidon: 0.70 }[slug] || 0.92;
 
       const utter = new SpeechSynthesisUtterance(clean.slice(0, 1000));
       utter.lang = 'pt-BR';
-      utter.rate = Math.min(1.4, Math.max(0.75, Number(vz.velocidade || 1.0)));
-      utter.pitch = Math.min(1.3, Math.max(0.6, Number(vz.pitch || defaultPitch)));
+      utter.rate = slug === 'alfred' ? 0.93 : slug === 'poseidon' ? 0.96 : 1.0;
+      utter.pitch = Math.min(1.15, Math.max(0.65, Number(vz.pitch || defaultPitch)));
 
       const voices = window.speechSynthesis.getVoices().filter((v) => /pt[-_]?br/i.test(v.lang));
       if (voices.length) {
-        const maleRe = /antonio|daniel|fabio|felipe|donato|humberto|nicolau|julio|male|masculin|pt-br-x-ptd|pt-br-x-pte/i;
-        const femRe = /francisca|maria|luciana|thalita|vitoria|camila|female|feminin|pt-br-x-ptf|pt-br-x-afs/i;
-        const picked = voices.find((v) => (wantMale ? maleRe : femRe).test(v.name)) || voices[wantMale && voices.length > 1 ? 1 : 0];
-        if (picked) utter.voice = picked;
+        const maleRe = /antonio|daniel|fabio|felipe|donato|humberto|nicolau|julio|male|masculin|pt-br-x-ptd|pt-br-x-pte|pt-br-x-afs/i;
+        const femRe = /francisca|maria|luciana|thalita|vitoria|camila|female|feminin|pt-br-x-ptf/i;
+        const maleVoice = voices.find((v) => maleRe.test(v.name));
+        const femVoice = voices.find((v) => femRe.test(v.name));
+        const nonFemVoice = voices.find((v) => !femRe.test(v.name));
+
+        if (wantMale) {
+          utter.voice = maleVoice || nonFemVoice || voices[0];
+        } else {
+          utter.voice = femVoice || voices[0];
+        }
       }
+
       if (seq !== activePlaySeq) return;
-      utter.onend = () => {
-        if (seq === activePlaySeq) {
-          notifyPlayState('idle');
-          activeStateCb = null;
-        }
-      };
-      utter.onerror = () => {
-        if (seq === activePlaySeq) {
-          notifyPlayState('idle');
-          activeStateCb = null;
-        }
-      };
+      utter.onend = () => { if (seq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; } };
+      utter.onerror = () => { if (seq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; } };
       notifyPlayState('playing');
       window.speechSynthesis.speak(utter);
     } catch {
-      if (seq === activePlaySeq) {
-        notifyPlayState('idle');
-        activeStateCb = null;
-      }
+      if (seq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; }
     }
   }
 
-  // Motor Principal: Gemini Neural TTS (5 timbres distintos) -> Fallback local automático
+  // Motor Principal: Gemini Neural TTS (velocidade 1.0 nativa, sem artefatos metálicos)
   async function speak(text, agentMeta, force = false, onStateChange = null) {
     stopVoicePlayback();
     if (!text) return;
     if (!force && attentionMode === 'DORMINDO') return;
-    const clean = stripMarkdown(text);
+    const clean = stripMarkdownForSpeech(text);
     if (!clean) return;
 
     activeStateCb = typeof onStateChange === 'function' ? onStateChange : null;
@@ -429,23 +437,15 @@ window.VoiceHub = (() => {
         lastBlobUrl = URL.createObjectURL(blob);
         sharedAudio.src = lastBlobUrl;
         sharedAudio.volume = 1.0;
-        const rate = Math.min(1.6, Math.max(0.85, Number(agentMeta?.voz_config?.velocidade || 1.15)));
-        sharedAudio.preservesPitch = true;
-        sharedAudio.defaultPlaybackRate = rate;
-        sharedAudio.playbackRate = rate;
+        sharedAudio.defaultPlaybackRate = 1.0;
+        sharedAudio.playbackRate = 1.0;
 
         if (mySeq !== activePlaySeq) return;
         sharedAudio.onended = () => {
-          if (mySeq === activePlaySeq) {
-            notifyPlayState('idle');
-            activeStateCb = null;
-          }
+          if (mySeq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; }
         };
         sharedAudio.onerror = () => {
-          if (mySeq === activePlaySeq) {
-            notifyPlayState('idle');
-            activeStateCb = null;
-          }
+          if (mySeq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; }
         };
         await sharedAudio.play();
         if (mySeq === activePlaySeq) notifyPlayState('playing');
@@ -481,15 +481,18 @@ window.VoiceHub = (() => {
 
     const words = String(text).trim().split(/\s+/).filter(Boolean).length;
     const durationMs = Math.min(20000, Math.max(4500, Math.round(words * 360 + 2200)));
+    const _esc = typeof esc === 'function' ? esc : (s) => String(s || '');
+    const _safeColor = typeof safeColor === 'function' ? safeColor : (c, d) => c || d;
+    const _fmt = typeof formatAiText === 'function' ? formatAiText : _esc;
 
-    el.style.borderLeftColor = safeColor(accentColor, '#2563eb');
+    el.style.borderLeftColor = _safeColor(accentColor, '#2563eb');
     el.innerHTML = `
       <div class="handoff-head">
-        <strong>${esc(title)}</strong>
+        <strong>${_esc(title)}</strong>
         <button type="button" class="handoff-close" onclick="VoiceHub.closeHandoffToast()" title="Fechar">✕</button>
       </div>
-      <div class="handoff-body">${formatAiText(text)}</div>
-      <div class="handoff-bar"><div class="handoff-bar-fill" style="background:${safeColor(accentColor, '#2563eb')};animation-duration:${durationMs}ms"></div></div>
+      <div class="handoff-body">${_fmt(text)}</div>
+      <div class="handoff-bar"><div class="handoff-bar-fill" style="background:${_safeColor(accentColor, '#2563eb')};animation-duration:${durationMs}ms"></div></div>
     `;
     el.classList.remove('hidden');
     toastTimer = setTimeout(() => closeHandoffToast(), durationMs);
@@ -542,7 +545,7 @@ window.VoiceHub = (() => {
       if (!transcript) return;
       const detected = detectWakeAgent(transcript);
       if (detected && detected !== activeAgent && typeof selectAgent === 'function') {
-        const perms = getMyPerms();
+        const perms = typeof getMyPerms === 'function' ? getMyPerms() : {};
         if (detected === 'conselho' ? perms.athena !== false : perms[detected] !== false) {
           selectAgent(detected);
         }
