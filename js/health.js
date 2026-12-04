@@ -1,16 +1,22 @@
-// === R.A.T.C.H.E.T. 3.1 — MOTOR CLÍNICO MULTI-ETÁRIO, AVATAR 3D, NUTRIÇÃO & CRONOBIOLOGIA ===
+// === R.A.T.C.H.E.T. 4.0 — COCKPIT CLÍNICO MULTI-ETÁRIO, AVATAR 3D FRESNEL & RESPONSIVIDADE GLOBAL ===
 let perfisSaudeCache = [];
 let diarioSaudeCache = [];
 let rotinasSaudeCache = [];
 let rotinasBasaisCache = [];
 let circadianCache = [];
 let vacinasCache = [];
+let calendarioVidaCache = [];
+
 let activeHealthProfileId = localStorage.getItem('jarvis_active_health_profile') || null;
+let userManuallySwitchedProfile = false;
 let lastBoundLoginUserId = null;
+let healthRealtimeSubscribed = false;
+
 let avatarAutoSpin = true;
 let avatarViewPreset = 'FRONT'; // 'FRONT' | 'SIDE' | 'BACK'
 let threeSceneState = null;
 let threeLoadPromise = null;
+let floCalendarMonthOffset = 0;
 
 function _escH(s) {
   return typeof esc === 'function'
@@ -35,35 +41,98 @@ function nowBelemTimeHHMM() {
   }).format(new Date());
 }
 
-// Vincula o perfil clínico padrão ao usuário autenticado no aparelho (evita cruzar Pedro x Letícia)
+// === INJEÇÃO DO CSS RESPONSIVO GLOBAL (TODAS AS ABAS DESKTOP + CARDS TRANSLÚCIDOS) ===
+function ensureGlobalResponsiveStyles() {
+  if (document.getElementById('councilResponsiveV4')) return;
+  const style = document.createElement('style');
+  style.id = 'councilResponsiveV4';
+  style.textContent = `
+    :root {
+      --aura-bg: rgba(6, 182, 212, 0.06);
+      --aura-border: rgba(6, 182, 212, 0.28);
+      --aura-glow: rgba(6, 182, 212, 0.16);
+    }
+    .aura-card {
+      background: linear-gradient(145deg, var(--aura-bg), rgba(13, 18, 30, 0.88)) !important;
+      border: 1px solid var(--aura-border) !important;
+      box-shadow: 0 8px 24px -10px var(--aura-glow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .cockpit-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .cockpit-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    @media (min-width: 1024px) {
+      main, .tab-content, #tab-saude, #tab-painel, #tab-financas, #tab-investimentos, #tab-lancamentos, #tab-menu {
+        max-width: 1480px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+      }
+      .cockpit-grid-3 {
+        grid-template-columns: minmax(300px, 1.05fr) minmax(320px, 1.15fr) minmax(310px, 1.1fr);
+        align-items: start;
+      }
+      /* Responsividade multi-coluna para as demais abas no Desktop */
+      #tab-financas, #tab-investimentos, #tab-lancamentos, #tab-menu {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+      #tab-financas.hidden, #tab-investimentos.hidden, #tab-lancamentos.hidden, #tab-menu.hidden {
+        display: none !important;
+      }
+      #tab-financas > .card:first-child,
+      #tab-investimentos > .card:first-child,
+      #tab-lancamentos > .card:first-child,
+      #tab-menu > .card:first-child {
+        grid-column: 1 / -1;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+// === VINCULAÇÃO ESTRITA ENTRE USUÁRIO LOGADO E PRONTUÁRIO (EVITA MISTURA PEDRO x LETÍCIA) ===
 function getActiveHealthProfile() {
   if (!perfisSaudeCache.length) return null;
 
   const loginId = typeof currentProfile !== 'undefined' && currentProfile?.id ? currentProfile.id : null;
   const loginName = typeof currentProfile !== 'undefined' && currentProfile?.nome ? normStr(currentProfile.nome) : '';
 
-  if (loginId && lastBoundLoginUserId !== loginId) {
+  if (loginId && lastBoundLoginUserId !== loginId && !userManuallySwitchedProfile) {
     lastBoundLoginUserId = loginId;
-    const matchedByLogin = loginName
+    const byUserId = perfisSaudeCache.find((p) => p.usuario_id === loginId);
+    const byName = loginName
       ? perfisSaudeCache.find((p) => {
-          const pNorm = normStr(p.nome);
-          return pNorm === loginName || pNorm.includes(loginName) || loginName.includes(pNorm);
+          const pn = normStr(p.nome);
+          return pn === loginName || pn.includes(loginName) || loginName.includes(pn);
         })
       : null;
-    if (matchedByLogin) {
-      activeHealthProfileId = matchedByLogin.id;
-      localStorage.setItem('jarvis_active_health_profile', matchedByLogin.id);
-      return matchedByLogin;
+    const matched = byUserId || byName;
+    if (matched) {
+      activeHealthProfileId = matched.id;
+      localStorage.setItem('jarvis_active_health_profile', matched.id);
+      return matched;
     }
   }
 
   const found = perfisSaudeCache.find((p) => p.id === activeHealthProfileId);
   if (found) return found;
 
-  const matchedByName = loginName
+  const fallbackByName = loginName
     ? perfisSaudeCache.find((p) => normStr(p.nome).includes(loginName) || loginName.includes(normStr(p.nome)))
     : null;
-  const fallback = matchedByName || perfisSaudeCache.find((p) => /titular/i.test(p.relacao || '')) || perfisSaudeCache[0];
+  const fallback = fallbackByName || perfisSaudeCache.find((p) => /titular/i.test(p.relacao || '')) || perfisSaudeCache[0];
   activeHealthProfileId = fallback.id;
   localStorage.setItem('jarvis_active_health_profile', fallback.id);
   return fallback;
@@ -76,14 +145,30 @@ function isFemaleProfile(p) {
   return /let[ií]cia|noiva|esposa|m[aã]e|irm[aã]|filha/i.test(`${p.nome || ''} ${p.relacao || ''}`);
 }
 
+function subscribeHealthRealtime() {
+  if (healthRealtimeSubscribed || typeof db === 'undefined' || typeof db.channel !== 'function') return;
+  healthRealtimeSubscribed = true;
+  try {
+    db.channel('ratchet-health-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'diario_saude' }, () => loadHealthData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'registros_circadianos' }, () => loadHealthData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'perfis_saude' }, () => loadHealthData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendario_vida_conselho' }, () => loadHealthData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'carteira_vacinal' }, () => loadHealthData())
+      .subscribe();
+  } catch {}
+}
+
 async function loadHealthData() {
-  const [pRes, dRes, rRes, bRes, cRes, vRes] = await Promise.all([
+  ensureGlobalResponsiveStyles();
+  const [pRes, dRes, rRes, bRes, cRes, vRes, calRes] = await Promise.all([
     db.from('perfis_saude').select('*').eq('ativo', true).order('criado_em', { ascending: true }),
-    db.from('diario_saude').select('*').order('data_registro', { ascending: false }).order('criado_em', { ascending: false }).limit(300),
+    db.from('diario_saude').select('*').order('data_registro', { ascending: false }).order('criado_em', { ascending: false }).limit(320),
     db.from('rotinas_proativas').select('*').order('criado_em', { ascending: true }),
     db.from('rotinas_basais_perfil').select('*').eq('ativo', true),
     db.from('registros_circadianos').select('*').order('data_referencia', { ascending: false }).limit(90),
-    db.from('carteira_vacinal').select('*').order('status', { ascending: true }).order('data_prevista', { ascending: true })
+    db.from('carteira_vacinal').select('*').order('status', { ascending: true }).order('data_prevista', { ascending: true }),
+    db.from('calendario_vida_conselho').select('*').eq('esfera', 'SAUDE').neq('status', 'RECALCULADO_POR_EVENTO').order('data_alvo', { ascending: true }).limit(60)
   ]);
 
   perfisSaudeCache = pRes.data || [];
@@ -92,10 +177,13 @@ async function loadHealthData() {
   rotinasBasaisCache = bRes.data || [];
   circadianCache = cRes.data || [];
   vacinasCache = vRes.data || [];
+  calendarioVidaCache = calRes.data || [];
+  subscribeHealthRealtime();
   renderHealthDashboard();
 }
 
 window.selectHealthProfile = (id) => {
+  userManuallySwitchedProfile = true;
   activeHealthProfileId = id;
   localStorage.setItem('jarvis_active_health_profile', id);
   renderHealthDashboard();
@@ -144,8 +232,8 @@ function computeLifecycleStage(profile) {
       stage: isGest ? 'GESTANTE' : 'ADULTO',
       label: isGest ? `Gestante (${semanasGest || '?'} sem)` : 'Idade não informada',
       semanasGestacionais: semanasGest,
-      ageYears: 25,
-      ageMonths: 300
+      ageYears: 24,
+      ageMonths: 288
     };
   }
 
@@ -154,64 +242,94 @@ function computeLifecycleStage(profile) {
   const ageYears = Math.floor(diffDays / 365.25);
   const ageMonths = Math.floor(diffDays / 30.4375);
 
-  if (ageMonths < 24) {
-    return { stage: 'LACTENTE', label: `${ageMonths} ${ageMonths === 1 ? 'mês' : 'meses'} (Lactente)`, semanasGestacionais: 0, ageYears, ageMonths };
-  }
-  if (ageYears < 12) {
-    return { stage: 'CRIANCA', label: `${ageYears} anos (Infância)`, semanasGestacionais: 0, ageYears, ageMonths };
-  }
-  if (ageYears < 18) {
-    return { stage: 'ADOLESCENTE', label: `${ageYears} anos (Adolescência)`, semanasGestacionais: 0, ageYears, ageMonths };
-  }
-  if (isGest) {
-    return { stage: 'GESTANTE', label: `${ageYears} anos · Gestante (${semanasGest || '?'} sem)`, semanasGestacionais: semanasGest, ageYears, ageMonths };
-  }
-  if (ageYears >= 60) {
-    return { stage: 'IDOSO', label: `${ageYears} anos (Longevidade)`, semanasGestacionais: 0, ageYears, ageMonths };
-  }
-  return {
-    stage: ageYears >= 40 ? 'ADULTO_MADURO' : 'ADULTO_JOVEM',
-    label: `${ageYears} anos`,
-    semanasGestacionais: 0,
-    ageYears,
-    ageMonths
-  };
+  if (ageMonths < 24) return { stage: 'LACTENTE', label: `${ageMonths} ${ageMonths === 1 ? 'mês' : 'meses'} (Lactente)`, semanasGestacionais: 0, ageYears, ageMonths };
+  if (ageYears < 12) return { stage: 'CRIANCA', label: `${ageYears} anos (Infância)`, semanasGestacionais: 0, ageYears, ageMonths };
+  if (ageYears < 18) return { stage: 'ADOLESCENTE', label: `${ageYears} anos (Adolescência)`, semanasGestacionais: 0, ageYears, ageMonths };
+  if (isGest) return { stage: 'GESTANTE', label: `${ageYears} anos · Gestante (${semanasGest || '?'} sem)`, semanasGestacionais: semanasGest, ageYears, ageMonths };
+  if (ageYears >= 60) return { stage: 'IDOSO', label: `${ageYears} anos (Longevidade)`, semanasGestacionais: 0, ageYears, ageMonths };
+  return { stage: ageYears >= 40 ? 'ADULTO_MADURO' : 'ADULTO_JOVEM', label: `${ageYears} anos`, semanasGestacionais: 0, ageYears, ageMonths };
 }
 
-// === 2. MOTOR ANATÔMICO 3D VOLUMÉTRICO (WEBGL / THREE.JS) ===
-const ANATOMY_HOTSPOTS_3D = [
-  { id: 'head', label: 'Cabeça / Seios Nasais', side: 'FRONT', pos: [0, 0.94, 0.08], r: 0.09, re: /cabe[cç]a|cefaleia|enxaqueca|tontura|sinusite|rinite|febre/i },
-  { id: 'thyroid', label: 'Região Cervical / Tireoide', side: 'FRONT', pos: [0, 0.72, 0.07], r: 0.065, re: /tireoide|tsh|garganta|pesco[cç]o anterior/i },
-  { id: 'nape', label: 'Nuca / Cervical (Alerta PA)', side: 'BACK', pos: [0, 0.78, -0.08], r: 0.075, re: /nuca|cervical|pesco[cç]o|hipertens|press[aã]o alta/i },
-  { id: 'chest', label: 'Tórax / Cardiorrespiratório', side: 'FRONT', pos: [0, 0.46, 0.13], r: 0.11, re: /peito|t[oó]rax|falta de ar|palpita|taquicardia|tosse/i },
-  { id: 'abdomen', label: 'Abdômen / Pelve / Trânsito', side: 'FRONT', pos: [0, 0.06, 0.13], r: 0.12, re: /abd[oô]m|est[oô]mago|barriga|c[oó]lica|n[aá]usea|intestin|pris[aã]o de ventre|constipa|h[eé]rnia|di[aá]stase|menstrua/i },
-  { id: 'lumbar', label: 'Coluna / Região Lombar', side: 'BACK', pos: [0, 0.12, -0.12], r: 0.11, re: /lombar|costas|coluna|escoliose|cifose|rim|dorsal/i },
-  { id: 'arm_l', label: 'Ombro / Braço Esquerdo', side: 'FRONT', pos: [-0.30, 0.36, 0.02], r: 0.08, re: /ombro|bra[cç]o|cotovelo|punho|m[aã]o/i },
-  { id: 'arm_r', label: 'Ombro / Braço Direito', side: 'BACK', pos: [0.30, 0.36, 0.02], r: 0.08, re: /ombro|bra[cç]o|cotovelo|punho|m[aã]o/i },
-  { id: 'leg_r', label: 'Pernas / Panturrilha / Câimbras', side: 'FRONT', pos: [-0.11, -0.58, 0.05], r: 0.09, re: /joelho|perna|coxa|tornozelo|p[eé]|panturrilha|c[aã]imbra/i },
-];
+// === 2. TAXONOMIA ANATÔMICA SEMÂNTICA & MOTOR 3D ORGÂNICO FRESNEL (PRONTO PARA .GLB) ===
+const SEMANTIC_REGIONS_3D = {
+  cabeca_ocular: { label: 'Região Ocular / Frontal', pos: [0, 0.93, 0.11], r: 0.085, re: /\b(retro[- ]?orbit[aá]ri[ao]|olhos?|ocular|vis[aã]o|sinusite|seios da face)\b/i },
+  cabeca_craniana: { label: 'Cabeça / Crânio', pos: [0, 0.97, 0.02], r: 0.10, re: /\b(cabe[cç]a|cefaleia|enxaqueca|tontura|vertigem|febril|febre)\b/i },
+  pescoco_tireoide: { label: 'Região Cervical / Tireoide', pos: [0, 0.72, 0.07], r: 0.065, re: /\b(tireoide|tsh|garganta|am[ií]gdala|faringe)\b/i },
+  nuca_cervical: { label: 'Nuca / Cervical Posterior', pos: [0, 0.78, -0.08], r: 0.075, re: /\b(nuca|cervical|torcicolo|hipertens[aã]o|press[aã]o alta)\b/i },
+  torax_cardiorrespiratorio: { label: 'Tórax / Cardiorrespiratório', pos: [0, 0.46, 0.13], r: 0.11, re: /\b(peito|t[oó]rax|falta de ar|dispneia|palpita[cç][aã]o|taquicardia|tosse|pulm[aã]o)\b/i },
+  abdomen_superior: { label: 'Abdômen Superior / Gástrico', pos: [0, 0.18, 0.13], r: 0.10, re: /\b(est[oô]mago|azia|refluxo|gastrite|n[aá]usea|enjoo)\b/i },
+  abdomen_inferior_pelve: { label: 'Abdômen / Pelve / Trânsito Intestinal', pos: [0, 0.02, 0.13], r: 0.12, re: /\b(abd[oô]men|abdominal|barriga|gases|estufamento|distens[aã]o|c[oó]lica|intestino|pris[aã]o de ventre|constipa[cç][aã]o|h[eé]rnia|di[aá]stase|menstrua[cç][aã]o)\b/i },
+  coluna_lombar: { label: 'Coluna / Região Lombar', pos: [0, 0.12, -0.11], r: 0.11, re: /\b(lombar|costas|coluna|escoliose|cifose|rim|renal|dorsal)\b/i },
+  membro_sup_esq: { label: 'Ombro / Braço Esquerdo', pos: [-0.29, 0.36, 0.02], r: 0.075, re: /\b(ombro esquerdo|bra[cç]o esquerdo|punho esquerdo|m[aã]o esquerda)\b/i },
+  membro_sup_dir: { label: 'Ombro / Braço Direito', pos: [0.29, 0.36, 0.02], r: 0.075, re: /\b(ombro|bra[cç]o|cotovelo|punho|m[aã]o)\b/i },
+  membro_inf_dir: { label: 'Pernas / Panturrilha / Pés', pos: [-0.10, -0.58, 0.04], r: 0.085, re: /\b(joelho|perna|pernas|coxa|tornozelo|p[eé]|p[eé]s|panturrilha|c[aã]imbra|c[aã]imbras)\b/i },
+};
 
-function detectActiveHotspots(registros) {
-  const cutoff = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-  const recentes = registros.filter((r) => String(r.data_registro || '') >= cutoff);
+function detectActiveHotspots(profile, registros) {
   const alerts = new Map();
 
-  for (const r of recentes) {
-    const txt = `${r.categoria || ''} ${r.titulo || ''} ${r.detalhes || ''} ${r.regiao_anatomica || ''}`;
-    const isHighBp = r.categoria === 'PRESSAO_ARTERIAL' && Number(r.valor_numerico || 0) >= 135;
-    const isSymptom = r.categoria === 'SINTOMA' || r.gravidade === 'ALTA' || r.gravidade === 'MEDIA' || isHighBp;
-    if (!isSymptom) continue;
-
-    for (const spot of ANATOMY_HOTSPOTS_3D) {
-      if (spot.re.test(txt) || (isHighBp && spot.id === 'nape')) {
-        alerts.set(spot.id, {
-          ...spot,
-          motivo: isHighBp ? `PA ${r.valor_numerico}/${r.valor_secundario || '?'} mmHg` : r.titulo,
-          severidade: r.gravidade === 'ALTA' || isHighBp ? 'ALTA' : 'MEDIA',
+  // 1. Prioridade máxima: Mapa de Calor Semântico gravado diretamente pela IA no perfil
+  if (Array.isArray(profile.mapa_calor_anatomico)) {
+    for (const item of profile.mapa_calor_anatomico) {
+      const regKey = String(item.regiao || '').toLowerCase();
+      const spec = SEMANTIC_REGIONS_3D[regKey];
+      if (spec) {
+        alerts.set(regKey, {
+          id: regKey,
+          ...spec,
+          motivo: item.motivo || spec.label,
+          tipoSinal: item.tipo || 'INFLAMACAO_DOR', // INFLAMACAO_DOR | FADIGA_MUSCULAR | RECUPERACAO
+          severidade: item.severidade || 'MEDIA'
         });
       }
     }
   }
+
+  // 2. Varredura recente (últimos 10 dias) usando tags semânticas da IA + fallback seguro por palavra inteira (\b)
+  const cutoff = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+  const recentes = registros.filter((r) => String(r.data_registro || '') >= cutoff);
+
+  for (const r of recentes) {
+    const isHighBp = r.categoria === 'PRESSAO_ARTERIAL' && Number(r.valor_numerico || 0) >= 135;
+    const isSymptom = r.categoria === 'SINTOMA' || r.gravidade === 'ALTA' || r.gravidade === 'MEDIA' || isHighBp;
+    if (!isSymptom) continue;
+
+    // Tags semânticas estruturadas salvas pelo R.A.T.C.H.E.T.
+    const semTags = Array.isArray(r.regioes_semanticas) ? r.regioes_semanticas : [];
+    if (semTags.length) {
+      for (const tag of semTags) {
+        const spec = SEMANTIC_REGIONS_3D[String(tag).toLowerCase()];
+        if (spec && !alerts.has(tag)) {
+          alerts.set(tag, { id: tag, ...spec, motivo: r.titulo, tipoSinal: 'INFLAMACAO_DOR', severidade: r.gravidade || 'MEDIA' });
+        }
+      }
+      continue;
+    }
+
+    // Fallback seguro com delimitador de palavra inteira (\b)
+    const txt = `${r.titulo || ''} ${r.detalhes || ''} ${r.regiao_anatomica || ''}`;
+    if (isHighBp && !alerts.has('nuca_cervical')) {
+      alerts.set('nuca_cervical', {
+        id: 'nuca_cervical',
+        ...SEMANTIC_REGIONS_3D.nuca_cervical,
+        motivo: `PA ${r.valor_numerico}/${r.valor_secundario || '?'} mmHg`,
+        tipoSinal: 'INFLAMACAO_DOR',
+        severidade: 'ALTA'
+      });
+    }
+    for (const [key, spec] of Object.entries(SEMANTIC_REGIONS_3D)) {
+      if (spec.re.test(txt) && !alerts.has(key)) {
+        alerts.set(key, {
+          id: key,
+          ...spec,
+          motivo: r.titulo,
+          tipoSinal: /fadiga|c[aã]imbra|muscular/i.test(txt) ? 'FADIGA_MUSCULAR' : 'INFLAMACAO_DOR',
+          severidade: r.gravidade || 'MEDIA'
+        });
+      }
+    }
+  }
+
   return Array.from(alerts.values());
 }
 
@@ -243,10 +361,77 @@ function updateSideBadgeFromAngle(rad) {
   const lbl = document.getElementById('hAvatarSideBadge');
   if (!lbl) return;
   const deg = (((rad * 180) / Math.PI) % 360 + 360) % 360;
-  if (deg >= 315 || deg < 45) lbl.textContent = '3D · Vista Anterior (Frente)';
-  else if (deg >= 45 && deg < 135) lbl.textContent = '3D · Perfil Lateral Direito';
-  else if (deg >= 135 && deg < 225) lbl.textContent = '3D · Vista Posterior (Costas)';
-  else lbl.textContent = '3D · Perfil Lateral Esquerdo';
+  if (deg >= 315 || deg < 45) lbl.textContent = '3D Orgânico · Vista Anterior (Frente)';
+  else if (deg >= 45 && deg < 135) lbl.textContent = '3D Orgânico · Perfil Lateral Direito';
+  else if (deg >= 135 && deg < 225) lbl.textContent = '3D Orgânico · Vista Posterior (Costas)';
+  else lbl.textContent = '3D Orgânico · Perfil Lateral Esquerdo';
+}
+
+// Shader Holográfico Fresnel Translúcido (suave nas bordas, sem grade robótica)
+function createFresnelHoloMaterial(THREE, baseHex, rimHex, opacity = 0.62) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBaseColor: { value: new THREE.Color(baseHex) },
+      uRimColor: { value: new THREE.Color(rimHex) },
+      uOpacity: { value: opacity }
+    },
+    vertexShader: `
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - worldPos.xyz);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uBaseColor;
+      uniform vec3 uRimColor;
+      uniform float uOpacity;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      void main() {
+        float fresnel = pow(1.0 - abs(dot(normalize(vNormalW), normalize(vViewDir))), 2.2);
+        vec3 col = mix(uBaseColor * 0.65, uRimColor * 1.45, fresnel);
+        float alpha = clamp(uOpacity * (0.35 + fresnel * 0.95), 0.14, 0.92);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+}
+
+// Constrói membro orgânico contínuo e arredondado via CatmullRomCurve3 + TubeGeometry de raio variável
+function createOrganicLimbMesh(THREE, pointsArr, radiiArr, material, radialSegs = 24, tubularSegs = 36) {
+  const curve = new THREE.CatmullRomCurve3(pointsArr.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  const geo = new THREE.TubeGeometry(curve, tubularSegs, 1.0, radialSegs, false);
+  const posAttr = geo.attributes.position;
+  const ringCount = tubularSegs + 1;
+  const vertsPerRing = radialSegs + 1;
+
+  for (let i = 0; i < ringCount; i++) {
+    const t = i / tubularSegs;
+    const center = curve.getPointAt(t);
+    // Interpola raio suavemente ao longo do membro
+    const scaledIdx = t * (radiiArr.length - 1);
+    const idx0 = Math.floor(scaledIdx);
+    const idx1 = Math.min(radiiArr.length - 1, idx0 + 1);
+    const frac = scaledIdx - idx0;
+    const r = radiiArr[idx0] * (1 - frac) + radiiArr[idx1] * frac;
+
+    for (let j = 0; j < vertsPerRing; j++) {
+      const vIdx = i * vertsPerRing + j;
+      const vx = posAttr.getX(vIdx) - center.x;
+      const vy = posAttr.getY(vIdx) - center.y;
+      const vz = posAttr.getZ(vIdx) - center.z;
+      posAttr.setXYZ(vIdx, center.x + vx * r, center.y + vy * r, center.z + vz * r);
+    }
+  }
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, material);
 }
 
 async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, hasConstipation) {
@@ -269,8 +454,8 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
   const height = 310;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
-  camera.position.set(0, 0.08, 4.15);
+  const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
+  camera.position.set(0, 0.06, 4.15);
   camera.lookAt(0, 0.02, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -283,35 +468,22 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
   const mostrarSinais = profile.mostrar_sinais_alerta !== false;
   const isFetusProfile = lifecycle.stage === 'FETO';
 
-  const mainHex = isFetusProfile ? 0xc084fc : female ? 0xf472b6 : 0x38bdf8;
-  const rimHex = isFetusProfile ? 0xe879f9 : female ? 0xdb2777 : 0x0284c7;
-
-  scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-  const keyLight = new THREE.DirectionalLight(mainHex, 1.8);
-  keyLight.position.set(2.5, 3.5, 3.0);
-  scene.add(keyLight);
-
-  const backRim = new THREE.DirectionalLight(rimHex, 1.3);
-  backRim.position.set(-2.5, 1.5, -3.0);
-  scene.add(backRim);
-
-  const fillLight = new THREE.PointLight(0xffffff, 0.7, 10);
-  fillLight.position.set(0, -1.5, 2.5);
-  scene.add(fillLight);
+  const mainHex = isFetusProfile ? 0xc084fc : female ? 0xec4899 : 0x06b6d4;
+  const rimHex = isFetusProfile ? 0xf0abfc : female ? 0xf9a8d4 : 0x67e8f9;
 
   const avatarGroup = new THREE.Group();
   scene.add(avatarGroup);
 
-  const alt = Number(profile.altura_cm || (female ? 162 : 172));
+  const alt = Number(profile.altura_cm || (female ? 160 : 172));
   const env = Number(profile.envergadura_cm || alt);
   const apeRatio = adaptada && alt > 80 ? Math.min(1.16, Math.max(0.90, env / alt)) : 1.0;
-  const peso = lastBio?.valor_numerico ? Number(lastBio.valor_numerico) : (female ? 58 : 72);
+  const peso = lastBio?.valor_numerico ? Number(lastBio.valor_numerico) : (female ? 56 : 68);
   const imc = alt > 80 ? peso / Math.pow(alt / 100, 2) : 22.0;
-  const volFactor = adaptada ? Math.min(1.42, Math.max(0.82, imc / 22.0)) : 1.0;
+  const volFactor = adaptada ? Math.min(1.40, Math.max(0.82, imc / 22.0)) : 1.0;
 
   const extras = lastBio?.dados_extras || {};
   const waistBoost = adaptada && extras.abdomen_cm && alt > 80
-    ? Math.min(1.38, Math.max(0.85, (Number(extras.abdomen_cm) / alt) / 0.46))
+    ? Math.min(1.36, Math.max(0.84, (Number(extras.abdomen_cm) / alt) / 0.45))
     : volFactor;
 
   const scaleBody = lifecycle.stage === 'LACTENTE' ? 0.62
@@ -320,132 +492,121 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
     : 1.0;
   avatarGroup.scale.set(scaleBody, scaleBody, scaleBody);
 
-  const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: mainHex,
-    emissive: rimHex,
-    emissiveIntensity: 0.28,
-    roughness: 0.32,
-    metalness: 0.12,
-    transparent: true,
-    opacity: isFetusProfile ? 0.22 : 0.66,
-    clearcoat: 0.45
-  });
+  const holoMat = createFresnelHoloMaterial(THREE, mainHex, rimHex, isFetusProfile ? 0.25 : 0.68);
 
-  const wireMat = new THREE.MeshBasicMaterial({
-    color: mainHex,
-    wireframe: true,
-    transparent: true,
-    opacity: isFetusProfile ? 0.08 : 0.13
-  });
-
-  function addHoloPart(geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-    const mesh = new THREE.Mesh(geo, bodyMat);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(rx, ry, rz);
-    mesh.scale.set(sx, sy, sz);
-    const wire = new THREE.Mesh(geo, wireMat);
-    mesh.add(wire);
-    avatarGroup.add(mesh);
-    return mesh;
+  // 1. Cabeça Orgânica Suavizada (Craniana + Mandíbula)
+  const headR = lifecycle.stage === 'LACTENTE' ? 0.165 : 0.132;
+  const headGeo = new THREE.SphereGeometry(headR, 36, 32);
+  const hPos = headGeo.attributes.position;
+  for (let i = 0; i < hPos.count; i++) {
+    const py = hPos.getY(i);
+    if (py < 0) {
+      const taper = 1 + py * 1.4; // Afina suavemente o queixo
+      hPos.setX(i, hPos.getX(i) * Math.max(0.68, taper));
+      hPos.setZ(i, hPos.getZ(i) * Math.max(0.76, taper));
+    }
   }
+  headGeo.computeVertexNormals();
+  const headMesh = new THREE.Mesh(headGeo, holoMat);
+  headMesh.position.set(0, 0.94, 0.01);
+  headMesh.scale.set(0.92, 1.10, 0.98);
+  avatarGroup.add(headMesh);
 
-  // Cabeça e Pescoço
-  const headR = lifecycle.stage === 'LACTENTE' ? 0.17 : 0.135;
-  addHoloPart(new THREE.SphereGeometry(headR, 24, 20), 0, 0.94, 0, 0, 0, 0, 0.92, 1.08, 0.98);
-  addHoloPart(new THREE.CylinderGeometry(0.055 * Math.sqrt(volFactor), 0.068 * Math.sqrt(volFactor), 0.14, 18), 0, 0.77, 0);
+  // 2. Tronco Contínuo Esculpido (Pescoço -> Clavículas -> Tórax -> Cintura -> Quadril sem degraus)
+  const shoulderHalf = (female ? 0.205 : 0.255) * (adaptada ? Math.min(1.22, Math.max(0.88, volFactor * 0.96)) : 1.0);
+  const chestR = (female ? 0.162 : 0.188) * volFactor;
+  const waistR = (female ? 0.118 : 0.145) * waistBoost;
+  const hipR = (female ? 0.182 : 0.156) * volFactor;
+  const neckR = 0.054 * Math.sqrt(volFactor);
 
-  // Tronco Paramétrico (considera circunferências se informadas)
-  const shoulderHalf = (female ? 0.22 : 0.27) * (adaptada ? Math.min(1.22, Math.max(0.88, volFactor * 0.96)) : 1.0);
-  const chestR = (female ? 0.165 : 0.19) * volFactor;
-  const waistR = (female ? 0.122 : 0.148) * waistBoost;
-  const hipR = (female ? 0.185 : 0.16) * volFactor;
-
-  const torsoPts = [
-    new THREE.Vector2(0.02, -0.14),
-    new THREE.Vector2(hipR * 0.92, -0.10),
-    new THREE.Vector2(hipR, -0.02),
-    new THREE.Vector2(waistR, 0.16),
-    new THREE.Vector2(chestR, 0.42),
-    new THREE.Vector2(shoulderHalf * 0.88, 0.62),
-    new THREE.Vector2(0.065, 0.70),
+  const torsoCurvePts = [
+    new THREE.Vector2(0.001, -0.15),
+    new THREE.Vector2(hipR * 0.72, -0.13),
+    new THREE.Vector2(hipR, -0.04),
+    new THREE.Vector2(hipR * 0.94, 0.04),
+    new THREE.Vector2(waistR, 0.18),
+    new THREE.Vector2(chestR * 0.95, 0.34),
+    new THREE.Vector2(chestR, 0.46),
+    new THREE.Vector2(shoulderHalf * 0.86, 0.58),
+    new THREE.Vector2(neckR * 1.25, 0.67),
+    new THREE.Vector2(neckR, 0.76),
+    new THREE.Vector2(neckR * 0.96, 0.85),
+    new THREE.Vector2(0.001, 0.87),
   ];
-  const torsoGeo = new THREE.LatheGeometry(torsoPts, 28);
-  addHoloPart(torsoGeo, 0, 0.0, 0, 0, 0, 0, 1.0, 1.0, 0.68);
+  const smoothTorsoSpline = new THREE.SplineCurve(torsoCurvePts).getPoints(44);
+  const torsoGeo = new THREE.LatheGeometry(smoothTorsoSpline, 40);
+  torsoGeo.computeVertexNormals();
+  const torsoMesh = new THREE.Mesh(torsoGeo, holoMat);
+  torsoMesh.scale.set(1.0, 1.0, 0.66);
+  avatarGroup.add(torsoMesh);
 
-  // Membros Superiores (proporcionais à envergadura real)
+  // 3. Membros Superiores Orgânicos Contínuos (Ombro -> Braço -> Cotovelo -> Antebraço -> Mão sem emendas)
   const cobb = adaptada ? Number(profile.desvio_coluna_graus || 0) : 0;
   const tipoDesvio = adaptada ? String(profile.tipo_desvio_coluna || 'NENHUM').toUpperCase() : 'NENHUM';
   const shoulderOffset = tipoDesvio === 'ESCOLIOSE' && cobb > 0 ? Math.min(0.045, cobb * 0.0015) : 0;
+  const armR = 0.046 * Math.sqrt(volFactor);
 
-  const armScaleY = apeRatio;
-  const armR = 0.048 * Math.sqrt(volFactor);
   [-1, 1].forEach((dir) => {
-    const sy = 0.60 + (dir === 1 ? shoulderOffset : -shoulderOffset);
-    const sx = dir * (shoulderHalf + 0.02);
-    addHoloPart(new THREE.SphereGeometry(armR * 1.25, 16, 14), sx, sy, 0);
-    addHoloPart(
-      new THREE.CylinderGeometry(armR * 1.05, armR * 0.72, 0.62 * armScaleY, 16),
-      sx + dir * 0.055 * armScaleY,
-      sy - 0.30 * armScaleY,
-      0.01,
-      0, 0, dir * 0.16
-    );
-    addHoloPart(
-      new THREE.SphereGeometry(armR * 0.82, 12, 12),
-      sx + dir * 0.11 * armScaleY,
-      sy - 0.62 * armScaleY,
-      0.02,
-      0, 0, 0, 0.75, 1.35, 0.55
-    );
+    const sy = 0.57 + (dir === 1 ? shoulderOffset : -shoulderOffset);
+    const sx = dir * (shoulderHalf * 0.78);
+    const limbPts = [
+      [sx * 0.75, sy + 0.01, -0.01],
+      [sx + dir * 0.04, sy - 0.03, 0.0],
+      [sx + dir * 0.08 * apeRatio, sy - 0.26 * apeRatio, 0.01],
+      [sx + dir * 0.11 * apeRatio, sy - 0.48 * apeRatio, 0.025],
+      [sx + dir * 0.13 * apeRatio, sy - 0.62 * apeRatio, 0.03]
+    ];
+    const limbRadii = [armR * 1.25, armR * 1.15, armR * 0.92, armR * 0.70, armR * 0.48];
+    const armMesh = createOrganicLimbMesh(THREE, limbPts, limbRadii, holoMat, 22, 32);
+    avatarGroup.add(armMesh);
   });
 
-  // Membros Inferiores
-  const legSpread = female ? 0.095 : 0.105;
-  const thighR = 0.078 * Math.sqrt(volFactor);
-  const calfR = 0.054 * Math.sqrt(volFactor);
+  // 4. Membros Inferiores Orgânicos Contínuos (Quadril -> Coxa -> Joelho -> Panturrilha -> Tornozelo -> Pé)
+  const legSpread = female ? 0.092 : 0.102;
+  const thighR = 0.082 * Math.sqrt(volFactor);
+  const calfR = 0.056 * Math.sqrt(volFactor);
   [-1, 1].forEach((dir) => {
     const lx = dir * legSpread;
-    addHoloPart(new THREE.CylinderGeometry(thighR, calfR * 1.05, 0.48, 18), lx, -0.34, 0, 0, 0, -dir * 0.03);
-    addHoloPart(new THREE.SphereGeometry(calfR * 1.04, 14, 14), lx * 0.94, -0.58, 0.01);
-    addHoloPart(new THREE.CylinderGeometry(calfR * 1.02, calfR * 0.65, 0.46, 18), lx * 0.90, -0.82, -0.01);
-    addHoloPart(new THREE.BoxGeometry(0.075, 0.045, 0.16), lx * 0.90, -1.06, 0.04);
+    const legPts = [
+      [lx * 0.92, -0.08, 0.0],
+      [lx, -0.32, 0.01],
+      [lx * 0.93, -0.56, 0.015],
+      [lx * 0.90, -0.78, -0.015],
+      [lx * 0.88, -1.00, 0.0],
+      [lx * 0.88, -1.05, 0.09]
+    ];
+    const legRadii = [thighR * 1.12, thighR * 0.96, calfR * 1.05, calfR * 0.98, calfR * 0.62, calfR * 0.45];
+    const legMesh = createOrganicLimbMesh(THREE, legPts, legRadii, holoMat, 24, 38);
+    avatarGroup.add(legMesh);
   });
 
-  // Coluna Vertebral 3D Interna
-  const spineGroup = new THREE.Group();
-  avatarGroup.add(spineGroup);
-  const vertMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 });
-  for (let i = 0; i < 14; i++) {
-    const t = i / 13;
-    const vy = -0.04 + t * 0.74;
+  // 5. Coluna Vertebral 3D Interna Translúcida (curva conforme Escoliose / Cifose)
+  const spinePts = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    const vy = -0.05 + t * 0.76;
     let vx = 0;
-    let vz = -0.085;
+    let vz = -0.075;
     if (tipoDesvio === 'ESCOLIOSE' && cobb > 0) {
       vx = Math.sin(t * Math.PI * 1.6) * Math.min(0.065, cobb * 0.0022);
     }
     if (tipoDesvio === 'CIFOSE' || (lifecycle.stage === 'IDOSO' && adaptada && cobb > 0)) {
       vz -= Math.sin(t * Math.PI) * Math.min(0.065, (cobb || 18) * 0.002);
     }
-    const vMesh = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), vertMat);
-    vMesh.position.set(vx, vy, vz);
-    spineGroup.add(vMesh);
+    spinePts.push([vx, vy, vz]);
   }
+  const spineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.42 });
+  const spineMesh = createOrganicLimbMesh(THREE, spinePts, [0.014, 0.016, 0.015, 0.012], spineMat, 12, 24);
+  avatarGroup.add(spineMesh);
 
-  // Geometria Abdominal Diferenciada (Gestação + Feto 3D, Hérnia Umbilical/Diástase ou Estufamento)
+  // 6. Geometria Abdominal Especial (Gestação + Feto 3D, Hérnia Umbilical/Diástase ou Distensão)
   const perfAbd = String(profile.perfil_abdominal || 'PADRAO').toUpperCase();
   if (isFetusProfile || profile.gestante_ativa || perfAbd === 'GESTACIONAL' || String(profile.modo_ciclo || '').toUpperCase() === 'GESTANTE') {
     const sem = lifecycle.semanasGestacionais || 16;
     const bellyR = adaptada ? Math.min(0.22, 0.09 + sem * 0.0035) : 0.15;
-    const bellyMat = new THREE.MeshPhysicalMaterial({
-      color: mainHex,
-      emissive: rimHex,
-      emissiveIntensity: 0.35,
-      transparent: true,
-      opacity: isFetusProfile ? 0.25 : 0.52,
-      roughness: 0.25
-    });
-    const bellyMesh = new THREE.Mesh(new THREE.SphereGeometry(bellyR, 24, 20), bellyMat);
-    bellyMesh.position.set(0, 0.06, waistR * 0.45 + bellyR * 0.42);
+    const bellyMat = createFresnelHoloMaterial(THREE, mainHex, rimHex, isFetusProfile ? 0.30 : 0.62);
+    const bellyMesh = new THREE.Mesh(new THREE.SphereGeometry(bellyR, 28, 24), bellyMat);
+    bellyMesh.position.set(0, 0.05, waistR * 0.42 + bellyR * 0.40);
     bellyMesh.scale.set(0.95, 1.08, 0.95);
     avatarGroup.add(bellyMesh);
 
@@ -454,45 +615,41 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
       const fetusGroup = new THREE.Group();
       const fScale = Math.min(1.0, Math.max(0.26, sem / 36));
       fetusGroup.scale.set(fScale, fScale, fScale);
-      fetusGroup.position.set(0, 0.05, bellyMesh.position.z + 0.01);
+      fetusGroup.position.set(0, 0.04, bellyMesh.position.z + 0.01);
 
-      const fMat = new THREE.MeshStandardMaterial({
-        color: fHex,
-        emissive: fHex,
-        emissiveIntensity: 0.65,
-        roughness: 0.3
-      });
-      const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 16), fMat);
+      const fMat = new THREE.MeshBasicMaterial({ color: fHex, transparent: true, opacity: 0.88 });
+      const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.042, 18, 18), fMat);
       fHead.position.set(0, 0.045, 0.01);
-      const fTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.055, 8, 12), fMat);
+      const fTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.055, 8, 14), fMat);
       fTorso.position.set(0, -0.02, -0.01);
       fTorso.rotation.x = 0.45;
       fetusGroup.add(fHead, fTorso);
       avatarGroup.add(fetusGroup);
     }
   } else if (adaptada && perfAbd === 'HERNIA_DIASTASE') {
-    const herniaMesh = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 16), bodyMat);
-    herniaMesh.position.set(0, 0.01, waistR * 0.68 + 0.025);
+    const herniaMesh = new THREE.Mesh(new THREE.SphereGeometry(0.068, 22, 18), holoMat);
+    herniaMesh.position.set(0, 0.01, waistR * 0.66 + 0.025);
     avatarGroup.add(herniaMesh);
   }
 
   if (adaptada && hasConstipation) {
-    const distMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28 });
-    const distMesh = new THREE.Mesh(new THREE.SphereGeometry(waistR * 0.92, 18, 16), distMat);
+    const distMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.26 });
+    const distMesh = new THREE.Mesh(new THREE.SphereGeometry(waistR * 0.92, 20, 18), distMat);
     distMesh.position.set(0, 0.03, 0.04);
     avatarGroup.add(distMesh);
   }
 
-  // Hotspots 3D Pulsantes
+  // 7. Mapa de Calor Clínico 3D (Inflamação/Dor = Vermelho, Fadiga = Âmbar, Recuperação = Esmeralda)
   const hotspotsMeshes = [];
   if (mostrarSinais && activeSpots.length) {
     activeSpots.forEach((spot) => {
-      const hMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.78 });
-      const hMesh = new THREE.Mesh(new THREE.SphereGeometry(spot.r, 16, 16), hMat);
+      const sHex = spot.tipoSinal === 'RECUPERACAO' ? 0x10b981 : spot.tipoSinal === 'FADIGA_MUSCULAR' ? 0xf59e0b : 0xef4444;
+      const hMat = new THREE.MeshBasicMaterial({ color: sHex, transparent: true, opacity: 0.76 });
+      const hMesh = new THREE.Mesh(new THREE.SphereGeometry(spot.r, 20, 20), hMat);
       hMesh.position.set(spot.pos[0], spot.pos[1], spot.pos[2]);
 
-      const haloMat = new THREE.MeshBasicMaterial({ color: 0xfca5a5, transparent: true, opacity: 0.35 });
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(spot.r * 1.45, 16, 16), haloMat);
+      const haloMat = new THREE.MeshBasicMaterial({ color: sHex, transparent: true, opacity: 0.28 });
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(spot.r * 1.5, 20, 20), haloMat);
       hMesh.add(halo);
 
       avatarGroup.add(hMesh);
@@ -500,17 +657,17 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
     });
   }
 
-  // Anéis Orbitais Holográficos 3D
-  const ringMat = new THREE.MeshBasicMaterial({ color: mainHex, transparent: true, opacity: 0.32, side: THREE.DoubleSide });
-  [0.72, 0.24, -0.32, -1.04].forEach((ry, idx) => {
-    const r = idx === 1 ? 0.56 : 0.48;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.008, r, 48), ringMat);
+  // 8. Anéis Orbitais Holográficos Sutis
+  const ringMat = new THREE.MeshBasicMaterial({ color: rimHex, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
+  [0.72, 0.20, -0.36, -1.06].forEach((ry, idx) => {
+    const r = idx === 1 ? 0.54 : 0.46;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.006, r, 64), ringMat);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = ry;
     scene.add(ring);
   });
 
-  // Controles de Rotação Manual
+  // 9. Controles Interativos por Toque / Mouse
   let isDragging = false;
   let prevX = 0;
   let prevY = 0;
@@ -558,12 +715,12 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
     clockT += 0.04;
 
     if (avatarAutoSpin && !isDragging) {
-      avatarGroup.rotation.y += 0.011;
+      avatarGroup.rotation.y += 0.010;
       if (Math.round(clockT * 10) % 8 === 0) updateSideBadgeFromAngle(avatarGroup.rotation.y);
     }
 
     hotspotsMeshes.forEach(({ halo }) => {
-      const pulse = 1 + Math.sin(clockT * 1.8) * 0.22;
+      const pulse = 1 + Math.sin(clockT * 1.8) * 0.24;
       halo.scale.set(pulse, pulse, pulse);
     });
 
@@ -577,6 +734,8 @@ async function mount3DAnatomyViewport(profile, lifecycle, activeSpots, lastBio, 
     avatarGroup,
     hotspotsMeshes,
     animId: null,
+    // Interface preparada para futura importação de modelo .GLB
+    loadCustomGlb: (glbUrl) => console.info('Hook .GLB pronto para:', glbUrl),
     cleanup: () => {
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
@@ -618,25 +777,25 @@ window.toggleProfileVisualPref = async (field) => {
   await loadHealthData();
 };
 
-// === 3. MODAL UNIFICADO DE PRONTUÁRIO, PESO, BIOIMPEDÂNCIA & TODAS AS CIRCUNFERÊNCIAS ===
+// === 3. MODAL COMPLETO DE PRONTUÁRIO, BIOIMPEDÂNCIA (% LÍQUIDO & MASSA ÓSSEA) & CIRCUNFERÊNCIAS ===
 window.openHealthProfileModal = () => {
   const active = getActiveHealthProfile();
   if (!active) return;
 
   const registrosPerfil = diarioSaudeCache.filter((d) => d.perfil_saude_id === active.id);
-  const lastBio = registrosPerfil.find((r) => r.categoria === 'BIOIMPEDANCIA' && r.valor_numerico) || {};
+  const lastBio = registrosPerfil.find((r) => r.categoria === 'BIOIMPEDANCIA') || {};
   const ext = lastBio.dados_extras || {};
 
   let modal = document.getElementById('healthProfileEditorModal');
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'healthProfileEditorModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto';
     document.body.appendChild(modal);
   }
 
   modal.innerHTML = `
-    <div class="card" style="max-width:560px;width:100%;max-height:92vh;overflow-y:auto;border:1px solid rgba(56,189,248,.45)">
+    <div class="card" style="max-width:580px;width:100%;max-height:92vh;overflow-y:auto;border:1px solid rgba(56,189,248,.45)">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <h2>🩺 Prontuário & Antropometria (${_escH(active.nome)} · ${_escH(active.relacao || 'Perfil')})</h2>
         <button type="button" class="btn-ghost" onclick="document.getElementById('healthProfileEditorModal').remove()">✕</button>
@@ -690,19 +849,31 @@ window.openHealthProfileModal = () => {
         </div>
       </div>
 
-      <div class="item-sub" style="margin-top:12px;font-weight:600;color:var(--info)">2. Peso & Bioimpedância (BIA)</div>
+      <div class="item-sub" style="margin-top:12px;font-weight:600;color:var(--info)">2. Balança de Bioimpedância Completa (BIA)</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px">
         <div>
           <label class="item-sub">Peso Atual (kg)</label>
-          <input id="hpPeso" type="number" step="0.1" value="${_escH(lastBio.valor_numerico || '')}" placeholder="Ex: 64.5" style="width:100%"/>
+          <input id="hpPeso" type="number" step="0.1" value="${_escH(lastBio.valor_numerico || '')}" placeholder="Ex: 64.0" style="width:100%"/>
         </div>
         <div>
-          <label class="item-sub">% Gordura (BIA)</label>
-          <input id="hpGordura" type="number" step="0.1" value="${_escH(ext.gordura_pct || '')}" placeholder="Ex: 19.5" style="width:100%"/>
+          <label class="item-sub">% Gordura Corporal</label>
+          <input id="hpGordura" type="number" step="0.1" value="${_escH(ext.gordura_pct || '')}" placeholder="Ex: 20.3" style="width:100%"/>
         </div>
         <div>
           <label class="item-sub">Massa Magra (kg)</label>
-          <input id="hpMassaMagra" type="number" step="0.1" value="${_escH(ext.massa_magra_kg || '')}" placeholder="Ex: 49.0" style="width:100%"/>
+          <input id="hpMassaMagra" type="number" step="0.1" value="${_escH(ext.massa_magra_kg || '')}" placeholder="Ex: 42.0" style="width:100%"/>
+        </div>
+        <div>
+          <label class="item-sub">% Líquido (Água Corp.)</label>
+          <input id="hpLiquidoPct" type="number" step="0.1" value="${_escH(lastBio.agua_corporal_pct ?? ext.agua_corporal_pct ?? '')}" placeholder="Ex: 58.2" style="width:100%"/>
+        </div>
+        <div>
+          <label class="item-sub">Massa Óssea (kg)</label>
+          <input id="hpOsseaKg" type="number" step="0.05" value="${_escH(lastBio.massa_ossea_kg ?? ext.massa_ossea_kg ?? '')}" placeholder="Ex: 2.8" style="width:100%"/>
+        </div>
+        <div>
+          <label class="item-sub">Massa Óssea (%)</label>
+          <input id="hpOsseaPct" type="number" step="0.1" value="${_escH(lastBio.massa_ossea_pct ?? ext.massa_ossea_pct ?? '')}" placeholder="Ex: 4.4" style="width:100%"/>
         </div>
       </div>
 
@@ -783,9 +954,16 @@ window.saveHealthProfileModal = async (profileId) => {
   const fam = document.getElementById('hpFam')?.value?.trim() || null;
 
   const peso = numOrNull('hpPeso');
+  const liqPct = numOrNull('hpLiquidoPct');
+  const ossKg = numOrNull('hpOsseaKg');
+  const ossPct = numOrNull('hpOsseaPct');
+
   const extras = {
     gordura_pct: numOrNull('hpGordura'),
     massa_magra_kg: numOrNull('hpMassaMagra'),
+    agua_corporal_pct: liqPct,
+    massa_ossea_kg: ossKg,
+    massa_ossea_pct: ossPct,
     abdomen_cm: numOrNull('hpCircAbd'),
     cintura_cm: numOrNull('hpCircCint'),
     quadril_cm: numOrNull('hpCircQuad'),
@@ -820,16 +998,15 @@ window.saveHealthProfileModal = async (profileId) => {
 
   if (error) return alert(`Erro ao salvar prontuário: ${error.message}`);
 
-  // Grava snapshot de Bioimpedância & Circunferências se houver peso ou qualquer medida preenchida
   const hasAnyMeasure = peso !== null || Object.values(extras).some((v) => v !== null);
   if (hasAnyMeasure) {
     const parts = [];
     if (peso !== null) parts.push(`${peso} kg`);
     if (extras.gordura_pct !== null) parts.push(`${extras.gordura_pct}% GC`);
     if (extras.massa_magra_kg !== null) parts.push(`MM ${extras.massa_magra_kg} kg`);
+    if (liqPct !== null) parts.push(`Líq ${liqPct}%`);
+    if (ossKg !== null) parts.push(`Óssea ${ossKg} kg`);
     if (extras.abdomen_cm !== null) parts.push(`Abd ${extras.abdomen_cm} cm`);
-    if (extras.cintura_cm !== null) parts.push(`Cint ${extras.cintura_cm} cm`);
-    if (extras.quadril_cm !== null) parts.push(`Quad ${extras.quadril_cm} cm`);
     if (extras.panturrilha_cm !== null) parts.push(`Pant ${extras.panturrilha_cm} cm`);
 
     await db.from('diario_saude').insert({
@@ -840,6 +1017,9 @@ window.saveHealthProfileModal = async (profileId) => {
       titulo: `Antropometria: ${parts.join(' · ')}`,
       valor_numerico: peso,
       valor_secundario: extras.gordura_pct,
+      agua_corporal_pct: liqPct,
+      massa_ossea_kg: ossKg,
+      massa_ossea_pct: ossPct,
       unidade: 'kg',
       dados_extras: extras,
       gravidade: 'BAIXA'
@@ -865,16 +1045,15 @@ function computeNutritionalTargets(profile, lifecycle, pesoKg) {
   }
 
   const female = isFemaleProfile(profile);
-  const peso = pesoKg || (female ? 55 : 68);
-  const alt = Number(profile.altura_cm || (female ? 158 : 170));
+  const peso = pesoKg || (female ? 55 : 64);
+  const alt = Number(profile.altura_cm || (female ? 152 : 164));
   const idade = lifecycle.ageYears || 24;
 
-  // Equação de Mifflin-St Jeor + fator atividade leve/moderada (1.42)
   const tmb = 10 * peso + 6.25 * alt - 5 * idade + (female ? -161 : 5);
   let kcal = Math.round((tmb * 1.42) / 10) * 10;
   if (lifecycle.stage === 'GESTANTE') kcal += 300;
 
-  const prot = Math.round(peso * 1.6); // 1.6 g/kg para preservação/ganho magro
+  const prot = Math.round(peso * 1.6);
   const gord = Math.round((kcal * 0.27) / 9);
   const carb = Math.max(80, Math.round((kcal - prot * 4 - gord * 9) / 4));
 
@@ -913,7 +1092,7 @@ window.openMealLogModal = () => {
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'mealLogModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto';
     document.body.appendChild(modal);
   }
 
@@ -1003,7 +1182,7 @@ window.saveMealLog = async (profileId) => {
   await loadHealthData();
 };
 
-// === 5. CRONOBIOLOGIA CIRCADIANA (BORBÉLY), SONO 0H, SESTAS & WELLNESS ===
+// === 5. CRONOBIOLOGIA CIRCADIANA (LÊ DADOS REAIS DO CHAT + TABELA CIRCADIANA) ===
 function parseHHMMToMinutes(hhmm) {
   const m = String(hhmm || '06:30').match(/(\d{1,2}):(\d{2})/);
   return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 390;
@@ -1016,7 +1195,34 @@ function minutesToHHMM(totalMins) {
   return `${h}:${m}`;
 }
 
-function computeCircadianStatus(profile, circRows, rotinasBasais) {
+function extractWakeAndSleepFromDiario(registrosPerfil, dataISO) {
+  const daySleep = registrosPerfil.filter((r) => r.categoria === 'SONO' && r.data_registro === dataISO);
+  if (!daySleep.length) return null;
+
+  let wakeHHMM = null;
+  let durHoras = null;
+  let nota = null;
+
+  for (const r of daySleep) {
+    const fullTxt = `${r.titulo || ''} ${r.detalhes || ''}`;
+    const mWake = fullTxt.match(/(?:acordou|despertou|despertar)[^0-9]{0,18}(\d{1,2})[:h](\d{2})?/i);
+    if (mWake && !wakeHHMM) {
+      wakeHHMM = `${String(mWake[1]).padStart(2, '0')}:${String(mWake[2] || '00').padStart(2, '0')}`;
+    }
+    const mDur = fullTxt.match(/(\d{1,2})h\s*(\d{1,2})m/i);
+    if (mDur && durHoras == null) {
+      durHoras = Number((parseInt(mDur[1], 10) + parseInt(mDur[2], 10) / 60).toFixed(2));
+    } else if (r.valor_numerico != null && durHoras == null && !/cochilo|sesta/i.test(fullTxt)) {
+      durHoras = Number(r.valor_numerico);
+    }
+    const mNota = fullTxt.match(/nota\s*(\d{1,2})/i);
+    if (mNota && nota == null) nota = parseInt(mNota[1], 10);
+  }
+
+  return (wakeHHMM || durHoras != null) ? { wakeHHMM, durHoras, nota } : null;
+}
+
+function computeCircadianStatus(profile, circRows, rotinasBasais, registrosPerfil) {
   const hoje = todayBelemISO();
   const dow = new Date(`${hoje}T12:00:00`).getDay();
   const tipoDia = dow === 0 ? 'DOMINGO' : dow === 6 ? 'SABADO' : 'DIA_UTIL';
@@ -1027,35 +1233,47 @@ function computeCircadianStatus(profile, circRows, rotinasBasais) {
   };
 
   const todayRow = circRows.find((c) => c.data_referencia === hoje) || null;
-  const recent7 = circRows.slice(0, 7);
+  const chatSleepToday = extractWakeAndSleepFromDiario(registrosPerfil, hoje);
   const metaSono = Number(molde.meta_sono_horas || profile.metas_saude?.sono_horas || 7.5);
 
+  // Saldo semanal cruzando registros_circadianos e diario_saude
   let sleepDebtHours = 0;
-  for (const r of recent7) {
-    if (r.duracao_sono_horas != null) {
-      sleepDebtHours += (Number(r.duracao_sono_horas) - metaSono);
-    }
+  for (let i = 0; i < 7; i++) {
+    const dStr = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    const cRow = circRows.find((c) => c.data_referencia === dStr);
+    const dRow = extractWakeAndSleepFromDiario(registrosPerfil, dStr);
+    const dur = cRow?.duracao_sono_horas != null ? Number(cRow.duracao_sono_horas) : dRow?.durHoras;
+    if (dur != null) sleepDebtHours += (dur - metaSono);
   }
 
   const idealWakeMins = parseHHMMToMinutes(molde.horario_acordar_ideal);
   let realWakeMins = idealWakeMins;
   let wakeLabel = `${String(molde.horario_acordar_ideal).slice(0, 5)} (molde basal)`;
+  let isRealWake = false;
 
   if (todayRow?.horario_acordar_real) {
     const dt = new Date(todayRow.horario_acordar_real);
     const str = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit', hour12: false }).format(dt);
     realWakeMins = parseHHMMToMinutes(str);
-    wakeLabel = `${str}${todayRow.despertar_provisorio ? ' (provisório)' : ''}`;
+    wakeLabel = `${str}${todayRow.despertar_provisorio ? ' (provisório)' : ' (real)'}`;
+    isRealWake = true;
+  } else if (chatSleepToday?.wakeHHMM) {
+    realWakeMins = parseHHMMToMinutes(chatSleepToday.wakeHHMM);
+    wakeLabel = `${chatSleepToday.wakeHHMM} (registrado)`;
+    isRealWake = true;
   }
 
-  const socialJetlagMins = Math.abs(realWakeMins - idealWakeMins);
-  let targetBedMins = realWakeMins + 945;
+  const durHoje = todayRow?.duracao_sono_horas != null ? Number(todayRow.duracao_sono_horas) : chatSleepToday?.durHoras;
+  const notaHoje = todayRow?.nota_sono != null ? Number(todayRow.nota_sono) : chatSleepToday?.nota;
 
-  const dormiuZero = todayRow && Number(todayRow.duracao_sono_horas) === 0;
+  const socialJetlagMins = Math.abs(realWakeMins - idealWakeMins);
+  let targetBedMins = realWakeMins + 945; // 15h45 após despertar real
+
+  const dormiuZero = durHoje === 0;
   if (dormiuZero) {
     targetBedMins -= 75;
-  } else if (todayRow?.nota_sono != null && Number(todayRow.nota_sono) <= 5) {
-    targetBedMins -= 35;
+  } else if ((durHoje != null && durHoje < 5.5) || (notaHoje != null && notaHoje <= 5)) {
+    targetBedMins -= 40; // Antecipa sono noturno quando há privação/débito agudo
   }
 
   const cochilos = Array.isArray(todayRow?.cochilos_json) ? todayRow.cochilos_json : [];
@@ -1071,6 +1289,8 @@ function computeCircadianStatus(profile, circRows, rotinasBasais) {
   return {
     molde,
     todayRow,
+    isRealWake,
+    durHoje,
     wakeLabel,
     idealBedtimeToday,
     windDownTime,
@@ -1097,7 +1317,7 @@ function buildCircadianClockSvg(circStatus) {
   const pBed = minToCoord(idealBed, 66);
 
   return `
-    <svg viewBox="0 0 180 180" style="width:148px;height:148px">
+    <svg viewBox="0 0 180 180" style="width:142px;height:142px;flex-shrink:0">
       <circle cx="90" cy="90" r="66" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="10"/>
       <circle cx="90" cy="90" r="50" fill="none" stroke="rgba(56,189,248,0.18)" stroke-width="4" stroke-dasharray="3 3"/>
       <text x="90" y="16" text-anchor="middle" fill="#94a3b8" font-size="9">00h</text>
@@ -1107,11 +1327,185 @@ function buildCircadianClockSvg(circStatus) {
       <circle cx="${pWake.x}" cy="${pWake.y}" r="5.5" fill="#10b981"/>
       <circle cx="${pWind.x}" cy="${pWind.y}" r="4.5" fill="#f59e0b"/>
       <circle cx="${pBed.x}" cy="${pBed.y}" r="6" fill="#818cf8" stroke="#fff" stroke-width="1.2"/>
-      <text x="90" y="84" text-anchor="middle" fill="#e2e8f0" font-size="10">Dormir Hoje</text>
+      <text x="90" y="83" text-anchor="middle" fill="#e2e8f0" font-size="9.5">Dormir Hoje</text>
       <text x="90" y="102" text-anchor="middle" fill="#818cf8" font-size="15" font-weight="bold">${_escH(circStatus.idealBedtimeToday)}</text>
     </svg>`;
 }
 
+// === 6. GRÁFICO SEMANAL DO SONO & HIPNOGRAMA DE FASES (REM, PROFUNDO, LEVE, ACORDADO) ===
+function buildWeeklySleepAndHypnogramSvg(circRows, registrosPerfil, metaSono = 7.5) {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(Date.now() - i * 86400000);
+    const iso = dt.toISOString().slice(0, 10);
+    const label = dt.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    const cRow = circRows.find((c) => c.data_referencia === iso);
+    const dRow = extractWakeAndSleepFromDiario(registrosPerfil, iso);
+    const totalH = cRow?.duracao_sono_horas != null ? Number(cRow.duracao_sono_horas) : (dRow?.durHoras ?? 0);
+
+    // Arquitetura real (smartwatch) ou estimativa fisiológica pelos ciclos ultradianos de 90 min (Kleitman)
+    const totalMins = Math.round(totalH * 60);
+    const deepM = cRow?.sono_profundo_min != null ? Number(cRow.sono_profundo_min) : Math.round(totalMins * 0.21);
+    const remM = cRow?.sono_rem_min != null ? Number(cRow.sono_rem_min) : Math.round(totalMins * 0.24);
+    const lightM = cRow?.sono_leve_min != null ? Number(cRow.sono_leve_min) : Math.max(0, totalMins - deepM - remM);
+    const nota = cRow?.nota_sono ?? dRow?.nota ?? null;
+
+    days.push({ iso, label, totalH, deepM, remM, lightM, nota });
+  }
+
+  const maxH = Math.max(9.5, metaSono + 1, ...days.map((d) => d.totalH));
+  const w = 320;
+  const h = 128;
+  const barW = 24;
+  const gap = 18;
+  const startX = 22;
+  const baseY = 104;
+  const chartH = 84;
+  const metaY = baseY - (metaSono / maxH) * chartH;
+
+  const barsSvg = days.map((d, idx) => {
+    const x = startX + idx * (barW + gap);
+    const totalPx = (d.totalH / maxH) * chartH;
+    const deepPx = d.totalH > 0 ? (d.deepM / (d.totalH * 60)) * totalPx : 0;
+    const remPx = d.totalH > 0 ? (d.remM / (d.totalH * 60)) * totalPx : 0;
+    const lightPx = Math.max(0, totalPx - deepPx - remPx);
+
+    const yDeep = baseY - deepPx;
+    const yRem = yDeep - remPx;
+    const yLight = yRem - lightPx;
+
+    return `
+      <g>
+        <rect x="${x}" y="${yLight.toFixed(1)}" width="${barW}" height="${lightPx.toFixed(1)}" fill="#38bdf8" opacity="0.72" rx="2"/>
+        <rect x="${x}" y="${yRem.toFixed(1)}" width="${barW}" height="${remPx.toFixed(1)}" fill="#a855f7" opacity="0.88"/>
+        <rect x="${x}" y="${yDeep.toFixed(1)}" width="${barW}" height="${deepPx.toFixed(1)}" fill="#3b82f6"/>
+        <text x="${x + barW / 2}" y="${baseY + 13}" text-anchor="middle" fill="#94a3b8" font-size="8.5">${_escH(d.label)}</text>
+        ${d.totalH > 0 ? `<text x="${x + barW / 2}" y="${Math.max(10, yLight - 3).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="8">${d.totalH.toFixed(1)}h</text>` : ''}
+      </g>`;
+  }).join('');
+
+  const lastWithSleep = [...days].reverse().find((d) => d.totalH > 0) || days[days.length - 1];
+  const remCycles = lastWithSleep.totalH > 0 ? Math.max(1, Math.round(lastWithSleep.totalH / 1.5)) : 0;
+
+  return `
+    <div>
+      <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:140px;background:rgba(0,0,0,.2);border-radius:10px">
+        <line x1="14" y1="${metaY.toFixed(1)}" x2="${w - 10}" y2="${metaY.toFixed(1)}" stroke="#10b981" stroke-dasharray="3 3" stroke-width="1" opacity="0.6"/>
+        ${barsSvg}
+      </svg>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:.75rem;color:var(--muted)">
+        <span>🟦 Profundo · 🟪 REM · 🩵 Leve</span>
+        <span>Último registro: <strong>${lastWithSleep.totalH.toFixed(1)}h</strong> (~${remCycles} ciclos · ${lastWithSleep.remM} min REM)</span>
+      </div>
+    </div>`;
+}
+
+// === 7. ANÉIS DE PROGRESSO (GAUGES 0–100%), RADAR HOLÍSTICO & MATRIZ DE CORRELAÇÃO ===
+function buildProgressRingSvg(label, pct, subText, color) {
+  const safePct = Math.min(100, Math.max(0, Math.round(pct)));
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const offset = c - (safePct / 100) * c;
+  return `
+    <div style="display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.03);padding:8px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.07)">
+      <svg viewBox="0 0 68 68" style="width:62px;height:62px">
+        <circle cx="34" cy="34" r="${r}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="6"/>
+        <circle cx="34" cy="34" r="${r}" fill="none" stroke="${color}" stroke-width="6"
+          stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+          stroke-linecap="round" transform="rotate(-90 34 34)"/>
+        <text x="34" y="38" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">${safePct}%</text>
+      </svg>
+      <div style="font-size:.78rem;font-weight:600;margin-top:4px;text-align:center">${_escH(label)}</div>
+      <div style="font-size:.69rem;color:var(--muted);text-align:center">${_escH(subText)}</div>
+    </div>`;
+}
+
+function buildHolisticRadarSvg(scores, accentColor) {
+  // scores: { fisico, mental, emocional, sono, nutricao } de 0 a 100
+  const axes = [
+    { key: 'fisico', label: 'Físico' },
+    { key: 'mental', label: 'Mental' },
+    { key: 'emocional', label: 'Emocional' },
+    { key: 'sono', label: 'Sono' },
+    { key: 'nutricao', label: 'Nutrição' }
+  ];
+  const cx = 110;
+  const cy = 102;
+  const maxR = 66;
+
+  const getPt = (idx, pct) => {
+    const ang = ((idx / axes.length) * 2 * Math.PI) - Math.PI / 2;
+    const r = (Math.min(100, Math.max(10, pct)) / 100) * maxR;
+    return { x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) };
+  };
+
+  const gridRings = [0.33, 0.66, 1.0].map((scale) => {
+    const pts = axes.map((_, i) => {
+      const p = getPt(i, scale * 100);
+      return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+    }).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>`;
+  }).join('');
+
+  const axisLines = axes.map((ax, i) => {
+    const p = getPt(i, 100);
+    const lblP = getPt(i, 124);
+    return `
+      <line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+      <text x="${lblP.x.toFixed(1)}" y="${lblP.y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#cbd5e1" font-size="9.5">${ax.label}</text>`;
+  }).join('');
+
+  const dataPts = axes.map((ax, i) => {
+    const p = getPt(i, scores[ax.key] ?? 50);
+    return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+  }).join(' ');
+
+  return `
+    <svg viewBox="0 0 220 204" style="width:100%;max-height:195px">
+      ${gridRings}
+      ${axisLines}
+      <polygon points="${dataPts}" fill="${accentColor}44" stroke="${accentColor}" stroke-width="2"/>
+      ${axes.map((ax, i) => {
+        const p = getPt(i, scores[ax.key] ?? 50);
+        return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${accentColor}"/>`;
+      }).join('')}
+    </svg>`;
+}
+
+function buildCorrelationInsights(circStatus, pctAgua, pctKcal, activeSpots) {
+  const insights = [];
+  if (circStatus.durHoje != null && circStatus.durHoje < 6) {
+    insights.push({
+      par: 'Sono Curto × Sensibilidade & Fadiga',
+      forca: 'Alta',
+      texto: `Com ${circStatus.durHoje}h dormidas, a queda de sono profundo/REM reduz o limiar de dor e aumenta a busca por glicose rápida.`
+    });
+  }
+  if (pctAgua < 50) {
+    insights.push({
+      par: 'Hidratação × Clareza Mental & Digestão',
+      forca: 'Moderada',
+      texto: `Ingestão em ${pctAgua}% da meta. Manter ritmo hídrico fracionado previne cefaleia tensional e melhora o trânsito intestinal.`
+    });
+  }
+  if (activeSpots.length) {
+    insights.push({
+      par: 'Sinais Somáticos × Carga de Recuperação',
+      forca: 'Ativa',
+      texto: `${activeSpots.length} região(ões) sinalizada(s) no mapa 3D. Priorizar recuperação leve e monitoramento térmico/sintomático.`
+    });
+  }
+  if (!insights.length) {
+    insights.push({
+      par: 'Equilíbrio Circadiano × Vitalidade',
+      forca: 'Estável',
+      texto: 'Nenhum desvio agudo detectado. Continue registrando sono, água e refeições para refinar correlações preditivas de 30 dias.'
+    });
+  }
+  return insights;
+}
+
+// === 8. AÇÕES RÁPIDAS DE CRONOBIOLOGIA & BEM-ESTAR ===
 window.logWakeUpAdjust = async () => {
   const active = getActiveHealthProfile();
   if (!active) return;
@@ -1228,7 +1622,7 @@ window.logWellnessPulse = async () => {
   await loadHealthData();
 };
 
-// === 6. CICLO MENSTRUAL (TODAS AS 4 FASES) & TODOS OS ESTADOS REPRODUTIVOS ===
+// === 9. CICLO MENSTRUAL (CALENDÁRIO ESTILO FLO + 4 FASES + 6 ESTADOS REPRODUTIVOS) ===
 const FEMALE_STATES_LABELS = {
   REGULAR: 'Ciclo Menstrual Ativo (4 Fases)',
   GESTANTE: 'Gestação em Curso',
@@ -1313,6 +1707,8 @@ function computeCycleAnalysis(profile, registros) {
       modo: 'PERIMENOPAUSA',
       faseKey: 'PERIMENOPAUSA',
       dumStr,
+      cicloDias,
+      mensDias,
       diaCiclo,
       emAndamento,
       fase: emAndamento ? `Sangramento Ativo (Dia ${diaCiclo})` : `Dia ${diaCiclo} do Intervalo (Perimenopausa)`,
@@ -1323,7 +1719,6 @@ function computeCycleAnalysis(profile, registros) {
     };
   }
 
-  // Ciclo Regular: 4 Fases Completas (Menstrual -> Folicular -> Ovulatória/Fértil -> Lútea)
   const atrasoDias = diaCiclo > cicloDias ? diaCiclo - cicloDias : 0;
   const ovulacaoDia = cicloDias - 14;
   const fertilIni = Math.max(mensDias + 1, ovulacaoDia - 4);
@@ -1340,7 +1735,7 @@ function computeCycleAnalysis(profile, registros) {
     faseKey = 'ATRASO';
     cor = '#ef4444';
     propensaoGravidez = 'A investigar';
-    orientacao = 'Atraso registrado. R.A.T.C.H.E.T. cruza sintomas associados (náusea, sensibilidade, fadiga) e pode enviar relatório reservado ao responsável.';
+    orientacao = 'Atraso registrado. R.A.T.C.H.E.T. cruza sintomas associados e pode enviar relatório reservado ao responsável.';
   } else if (emAndamento || diaCiclo <= mensDias) {
     fase = `1. Fase Menstrual (Dia ${diaCiclo}${emAndamento ? ' · Fluxo Ativo' : ''})`;
     faseKey = 'MENSTRUAL';
@@ -1378,6 +1773,7 @@ function computeCycleAnalysis(profile, registros) {
     atrasoDias,
     fertilIni,
     fertilFim,
+    ovulacaoDia,
     fase,
     cor,
     propensaoGravidez,
@@ -1389,6 +1785,112 @@ function computeCycleAnalysis(profile, registros) {
     alertaSangramento: emAndamento && diaCiclo > Math.max(8, mensDias + 2)
   };
 }
+
+// Calendário Visual Estilo Flo (Círculos rosa preenchidos, círculos rosa tracejados e círculos férteis tracejados)
+function buildFloStyleCalendarHtml(profile, cycleInfo, registros) {
+  if (!cycleInfo?.configurado || !cycleInfo.dumStr) return '';
+
+  const baseDate = new Date(`${todayBelemISO()}T12:00:00`);
+  baseDate.setMonth(baseDate.getMonth() + floCalendarMonthOffset);
+  const year = baseDate.getFullYear();
+  const month = baseDate.getMonth();
+  const monthLabel = baseDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+  const firstDay = new Date(year, month, 1);
+  const startWeekday = firstDay.getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const hojeISO = todayBelemISO();
+
+  const dum = new Date(`${cycleInfo.dumStr}T12:00:00`);
+  const cicloDias = cycleInfo.cicloDias || 28;
+  const mensDias = cycleInfo.mensDias || 5;
+  const ovDia = cicloDias - 14;
+  const fertIni = Math.max(mensDias + 1, ovDia - 4);
+  const fertFim = ovDia + 1;
+
+  // Dias explicitamente marcados com fluxo no diário
+  const loggedBleedingSet = new Set(
+    registros
+      .filter((r) => r.categoria === 'CICLO_MENSTRUAL' && /in[ií]cio|fluxo|sangramento/i.test(r.titulo || ''))
+      .map((r) => r.data_registro)
+  );
+
+  let cellsHtml = '';
+  for (let i = 0; i < startWeekday; i++) {
+    cellsHtml += `<div></div>`;
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dt = new Date(`${iso}T12:00:00`);
+    const diff = Math.floor((dt - dum) / 86400000);
+    const modDay = diff >= 0 ? (diff % cicloDias) + 1 : null;
+    const isPastOrToday = iso <= hojeISO;
+
+    let style = 'width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.76rem;margin:auto;cursor:pointer;';
+    if (iso === hojeISO) style += 'font-weight:800;text-decoration:underline;';
+
+    const isActualBleed = loggedBleedingSet.has(iso) || (diff >= 0 && diff < mensDias && isPastOrToday);
+    const isPredictedBleed = !isActualBleed && modDay != null && modDay <= mensDias && !isPastOrToday;
+    const isFertile = modDay != null && modDay >= fertIni && modDay <= fertFim;
+
+    if (isActualBleed) {
+      style += 'background:#ec4899;color:#fff;border:1.5px solid #f9a8d4;';
+    } else if (isPredictedBleed) {
+      style += 'background:rgba(236,72,153,0.12);color:#f9a8d4;border:1.5px dashed #ec4899;';
+    } else if (isFertile) {
+      style += 'background:rgba(245,158,11,0.14);color:#fcd34d;border:1.5px dashed #f59e0b;';
+    } else {
+      style += 'color:#cbd5e1;border:1px solid transparent;';
+    }
+
+    cellsHtml += `<div style="${style}" onclick="toggleBleedingDay('${iso}')" title="Toque para marcar/desmarcar fluxo neste dia">${d}</div>`;
+  }
+
+  return `
+    <div style="margin-top:10px;padding:10px;background:rgba(0,0,0,.22);border-radius:10px;border:1px solid rgba(236,72,153,.22)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <button type="button" class="btn-ghost" style="padding:3px 8px" onclick="shiftFloCalendar(-1)">◀</button>
+        <strong style="text-transform:capitalize;font-size:.86rem">${_escH(monthLabel)}</strong>
+        <button type="button" class="btn-ghost" style="padding:3px 8px" onclick="shiftFloCalendar(1)">▶</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:.7rem;color:var(--muted);margin-bottom:4px">
+        <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${cellsHtml}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:.72rem;color:var(--muted)">
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ec4899;margin-right:4px"></span>Fluxo registrado</span>
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px dashed #ec4899;margin-right:4px"></span>Fluxo previsto</span>
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px dashed #f59e0b;margin-right:4px"></span>Janela fértil</span>
+      </div>
+    </div>`;
+}
+
+window.shiftFloCalendar = (delta) => {
+  floCalendarMonthOffset += delta;
+  renderHealthDashboard();
+};
+
+window.toggleBleedingDay = async (isoDate) => {
+  const active = getActiveHealthProfile();
+  if (!active) return;
+  const existing = diarioSaudeCache.find(
+    (r) => r.perfil_saude_id === active.id && r.categoria === 'CICLO_MENSTRUAL' && r.data_registro === isoDate
+  );
+  if (existing) {
+    await db.from('diario_saude').delete().eq('id', existing.id);
+  } else {
+    await db.from('diario_saude').insert({
+      perfil_saude_id: active.id,
+      registrado_por_usuario_id: currentProfile?.id || null,
+      data_registro: isoDate,
+      categoria: 'CICLO_MENSTRUAL',
+      titulo: `Fluxo menstrual registrado (${isoDate.split('-').reverse().join('/')})`,
+      gravidade: 'BAIXA'
+    });
+  }
+  await loadHealthData();
+};
 
 window.logCycleStartToday = async () => {
   const active = getActiveHealthProfile();
@@ -1448,7 +1950,7 @@ window.configureCycleModal = () => {
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'cycleConfigModal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
     document.body.appendChild(modal);
   }
 
@@ -1509,7 +2011,7 @@ window.saveCycleConfigModal = async (profileId) => {
   await loadHealthData();
 };
 
-// === 7. SINAIS VITAIS, ÁGUA & VACINAÇÃO ===
+// === 10. SINAIS VITAIS, ÁGUA, VACINAS & CALENDÁRIO DE VIDA PREVENTIVO ===
 window.quickLogBloodPressure = async () => {
   const active = getActiveHealthProfile();
   if (!active) return;
@@ -1531,7 +2033,7 @@ window.quickLogBloodPressure = async () => {
     valor_numerico: sis,
     valor_secundario: dia,
     unidade: 'mmHg',
-    regiao_anatomica: gravidade === 'ALTA' ? 'nape' : null,
+    regioes_semanticas: gravidade === 'ALTA' ? ['nuca_cervical'] : [],
     gravidade,
     detalhes: obs || null
   });
@@ -1605,11 +2107,43 @@ window.markVaccineApplied = async (vacId) => {
   await loadHealthData();
 };
 
+window.addPreventiveCalendarItem = async () => {
+  const active = getActiveHealthProfile();
+  if (!active) return;
+  const cat = prompt('Tipo (EXAME, CONSULTA, VACINA ou MARCO_VIDA):', 'EXAME') || 'EXAME';
+  const titulo = prompt('Título (ex: Hemograma + Glicemia + Perfil Lipídico Anual):', '');
+  if (!titulo) return;
+  const dataAlvo = prompt('Data prevista em dia útil (AAAA-MM-DD):', todayBelemISO());
+  if (!dataAlvo) return;
+
+  await db.from('calendario_vida_conselho').insert({
+    usuario_id: active.usuario_id || currentProfile?.id,
+    perfil_saude_id: active.id,
+    agente_slug: 'ratchet',
+    esfera: 'SAUDE',
+    horizonte: dataAlvo.slice(0, 4) > String(new Date().getFullYear() + 1) ? 'LONGO' : 'MEDIO',
+    categoria: cat.trim().toUpperCase(),
+    titulo: titulo.trim(),
+    data_alvo: dataAlvo.trim().slice(0, 10),
+    antecedencia_alerta_dias: 30,
+    status: 'PREVISTO'
+  });
+  await loadHealthData();
+};
+
+window.completePreventiveCalendarItem = async (itemId) => {
+  await db.from('calendario_vida_conselho').update({
+    status: 'CONCLUIDO',
+    atualizado_em: new Date().toISOString()
+  }).eq('id', itemId);
+  await loadHealthData();
+};
+
 function buildBpSparklineSvg(bpRows) {
   if (!bpRows.length) return '';
   const list = bpRows.slice(0, 8).reverse();
   const w = 320;
-  const h = 95;
+  const h = 92;
   const pad = 16;
   const step = list.length > 1 ? (w - pad * 2) / (list.length - 1) : 0;
 
@@ -1624,7 +2158,7 @@ function buildBpSparklineSvg(bpRows) {
   const yRef80 = mapY(80).toFixed(1);
 
   return `
-    <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:110px;background:rgba(0,0,0,.22);border-radius:10px;margin:8px 0">
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;max-height:105px;background:rgba(0,0,0,.22);border-radius:10px;margin:8px 0">
       <line x1="${pad}" y1="${yRef120}" x2="${w - pad}" y2="${yRef120}" stroke="#f87171" stroke-dasharray="3 3" stroke-width="0.9" opacity="0.45"/>
       <line x1="${pad}" y1="${yRef80}" x2="${w - pad}" y2="${yRef80}" stroke="#38bdf8" stroke-dasharray="3 3" stroke-width="0.9" opacity="0.45"/>
       <polyline fill="none" stroke="#f87171" stroke-width="2.2" points="${ptsSis}"/>
@@ -1634,8 +2168,9 @@ function buildBpSparklineSvg(bpRows) {
     </svg>`;
 }
 
-// === 8. RENDERIZAÇÃO COMPLETA DO PAINEL CLÍNICO ===
+// === 11. RENDERIZAÇÃO COMPLETA DO COCKPIT CLÍNICO 4.0 (DESKTOP 3 COLUNAS + MOBILE) ===
 function renderHealthDashboard() {
+  ensureGlobalResponsiveStyles();
   const tab = document.getElementById('tab-saude');
   if (!tab) return;
 
@@ -1651,13 +2186,30 @@ function renderHealthDashboard() {
   }
 
   if (!active) {
-    dynamicRoot.innerHTML = `<div class="card"><h2>🩺 Painel Clínico R.A.T.C.H.E.T.</h2><p class="item-sub">Nenhum perfil clínico cadastrado ainda.</p></div>`;
+    dynamicRoot.innerHTML = `<div class="card aura-card"><h2>🩺 Painel Clínico R.A.T.C.H.E.T.</h2><p class="item-sub">Nenhum perfil clínico cadastrado ainda.</p></div>`;
     return;
   }
 
   const lifecycle = computeLifecycleStage(active);
   const female = isFemaleProfile(active);
   const accent = lifecycle.stage === 'FETO' ? '#c084fc' : female ? '#ec4899' : '#06b6d4';
+
+  // Atualiza aura translúcida global dos cards conforme o avatar selecionado
+  const rootStyle = document.documentElement.style;
+  if (lifecycle.stage === 'FETO') {
+    rootStyle.setProperty('--aura-bg', 'rgba(192, 132, 252, 0.08)');
+    rootStyle.setProperty('--aura-border', 'rgba(192, 132, 252, 0.32)');
+    rootStyle.setProperty('--aura-glow', 'rgba(192, 132, 252, 0.20)');
+  } else if (female) {
+    rootStyle.setProperty('--aura-bg', 'rgba(236, 72, 153, 0.08)');
+    rootStyle.setProperty('--aura-border', 'rgba(236, 72, 153, 0.32)');
+    rootStyle.setProperty('--aura-glow', 'rgba(236, 72, 153, 0.20)');
+  } else {
+    rootStyle.setProperty('--aura-bg', 'rgba(6, 182, 212, 0.08)');
+    rootStyle.setProperty('--aura-border', 'rgba(6, 182, 212, 0.32)');
+    rootStyle.setProperty('--aura-glow', 'rgba(6, 182, 212, 0.20)');
+  }
+
   const registrosPerfil = diarioSaudeCache.filter((d) => d.perfil_saude_id === active.id);
   const metas = active.metas_saude || {};
 
@@ -1667,6 +2219,8 @@ function renderHealthDashboard() {
   const altCm = Number(active.altura_cm || 0);
   const envCm = Number(active.envergadura_cm || 0);
   const imc = pesoKg && altCm > 80 ? (pesoKg / Math.pow(altCm / 100, 2)).toFixed(1) : null;
+  const liqPct = lastBio?.agua_corporal_pct ?? bioExt.agua_corporal_pct ?? null;
+  const ossKg = lastBio?.massa_ossea_kg ?? bioExt.massa_ossea_kg ?? null;
 
   const metaAgua = Number(metas.agua_ml_dia || (pesoKg ? Math.round((pesoKg * 35) / 50) * 50 : 2500));
   const aguaHoje = registrosPerfil
@@ -1674,21 +2228,38 @@ function renderHealthDashboard() {
     .reduce((acc, r) => acc + Number(r.valor_numerico || 0), 0);
   const pctAgua = Math.min(100, Math.round((aguaHoje / Math.max(1, metaAgua)) * 100));
 
-  // Nutrição hoje (Consumido vs. Ideal)
+  // Nutrição hoje
   const nutTargets = computeNutritionalTargets(active, lifecycle, pesoKg);
   const mealsToday = registrosPerfil.filter((r) => r.categoria === 'REFEICAO' && r.data_registro === hoje);
   const sumKcal = Math.round(mealsToday.reduce((a, r) => a + Number(r.dados_extras?.kcal ?? r.valor_numerico ?? 0), 0));
   const sumProt = Math.round(mealsToday.reduce((a, r) => a + Number(r.dados_extras?.proteina_g ?? r.valor_secundario ?? 0), 0));
   const sumCarb = Math.round(mealsToday.reduce((a, r) => a + Number(r.dados_extras?.carbo_g ?? 0), 0));
   const sumGord = Math.round(mealsToday.reduce((a, r) => a + Number(r.dados_extras?.gordura_g ?? 0), 0));
+  const pctKcal = Math.min(100, Math.round((sumKcal / Math.max(1, nutTargets.kcal)) * 100));
 
-  const activeSpots = detectActiveHotspots(registrosPerfil);
-  const hasConstip = registrosPerfil.slice(0, 8).some((r) => /pris[aã]o de ventre|constipa|estufamento/i.test(`${r.titulo} ${r.detalhes || ''}`));
+  const activeSpots = detectActiveHotspots(active, registrosPerfil);
+  const hasConstip = registrosPerfil.slice(0, 8).some((r) => /\b(pris[aã]o de ventre|constipa[cç][aã]o|estufamento|gases)\b/i.test(`${r.titulo} ${r.detalhes || ''}`));
   const circPerfil = circadianCache.filter((c) => c.perfil_saude_id === active.id);
   const basaisPerfil = rotinasBasaisCache.filter((b) => b.perfil_saude_id === active.id);
-  const circStatus = computeCircadianStatus(active, circPerfil, basaisPerfil);
+  const circStatus = computeCircadianStatus(active, circPerfil, basaisPerfil, registrosPerfil);
   const cycleInfo = (female && lifecycle.ageYears >= 10 && !active.is_feto) ? computeCycleAnalysis(active, registrosPerfil) : null;
   const vacinasPerfil = vacinasCache.filter((v) => v.perfil_saude_id === active.id);
+  const calPerfil = calendarioVidaCache.filter((c) => c.perfil_saude_id === active.id || (!c.perfil_saude_id && c.usuario_id === active.usuario_id));
+
+  const tRow = circStatus.todayRow;
+  const sleepPct = circStatus.durHoje != null
+    ? Math.min(100, Math.round((circStatus.durHoje / Number(circStatus.molde.meta_sono_horas || 7.5)) * 100))
+    : 75;
+  const readinessPct = Math.max(25, Math.min(100, Math.round(sleepPct * 0.55 + (tRow?.energia_nivel || 6) * 4.5 - activeSpots.length * 8)));
+  const wellnessScore = Math.round((pctAgua * 0.25) + (sleepPct * 0.30) + (readinessPct * 0.25) + ((tRow?.humor_nivel || 7) * 2));
+
+  const radarScores = {
+    fisico: readinessPct,
+    mental: (tRow?.clareza_mental || 6) * 10,
+    emocional: (tRow?.humor_nivel || 7) * 10,
+    sono: sleepPct,
+    nutricao: Math.max(35, Math.round((pctAgua + pctKcal) / 2))
+  };
 
   const bpRows = registrosPerfil.filter((r) => r.categoria === 'PRESSAO_ARTERIAL');
   const avgSis = bpRows.length ? Math.round(bpRows.reduce((a, r) => a + Number(r.valor_numerico || 0), 0) / bpRows.length) : null;
@@ -1703,19 +2274,19 @@ function renderHealthDashboard() {
     ? `<span class="badge">👁️ Sinais visuais ocultos pelo usuário</span>`
     : activeSpots.length
       ? activeSpots.map((s) => `<span class="badge b-danger">⚠️ ${_escH(s.label)}: ${_escH(s.motivo)}</span>`).join(' ')
-      : `<span class="badge b-ok">✓ Sem regiões anatômicas em alerta nos últimos 14 dias</span>`;
+      : `<span class="badge b-ok">✓ Sem regiões anatômicas em alerta</span>`;
 
-  // Cartão de Ciclo Menstrual (com barra visual das 4 fases + todos os estados)
+  // Cartão de Ciclo Menstrual + Calendário Estilo Flo
   let cycleCardHtml = '';
   if (cycleInfo) {
     if (!cycleInfo.configurado) {
       cycleCardHtml = `
-        <div class="card" style="border-left:3px solid #ec4899">
+        <div class="card aura-card" style="border-left:3px solid #ec4899 !important">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <h2>🌸 Ciclo Menstrual & Saúde Feminina (${_escH(active.nome)})</h2>
             <button type="button" class="btn-info" onclick="configureCycleModal()">⚙️ Configurar Ciclo / Estado</button>
           </div>
-          <p class="item-sub">Configure a última menstruação ou estado reprodutivo (Ciclo Ativo com 4 Fases, Gestação, Puerpério, Perimenopausa, Menopausa ou Contraceptivo).</p>
+          <p class="item-sub">Configure a última menstruação ou estado reprodutivo para visualizar o calendário estilo Flo, janela fértil e condutas.</p>
         </div>`;
     } else {
       const fourPhasesBar = cycleInfo.modo === 'REGULAR'
@@ -1727,13 +2298,13 @@ function renderHealthDashboard() {
               { k: 'LUTEA', lbl: '4. Lútea', c: '#a855f7' }
             ].map((ph) => {
               const isCur = cycleInfo.faseKey === ph.k;
-              return `<div style="padding:5px 4px;text-align:center;border-radius:6px;font-size:.73rem;border:1px solid ${isCur ? ph.c : 'rgba(255,255,255,.12)'};background:${isCur ? `${ph.c}33` : 'rgba(255,255,255,.03)'};font-weight:${isCur ? '700' : '400'};color:${isCur ? '#fff' : 'var(--muted)'}">${ph.lbl}</div>`;
+              return `<div style="padding:5px 3px;text-align:center;border-radius:6px;font-size:.71rem;border:1px solid ${isCur ? ph.c : 'rgba(255,255,255,.12)'};background:${isCur ? `${ph.c}33` : 'rgba(255,255,255,.03)'};font-weight:${isCur ? '700' : '400'};color:${isCur ? '#fff' : 'var(--muted)'}">${ph.lbl}</div>`;
             }).join('')}
           </div>`
         : '';
 
       cycleCardHtml = `
-        <div class="card" style="border-left:3px solid ${cycleInfo.cor}">
+        <div class="card aura-card" style="border-left:3px solid ${cycleInfo.cor} !important">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <h2>🌸 Saúde Feminina (${_escH(active.nome)})</h2>
             <div class="actions-row" style="flex-wrap:wrap">
@@ -1747,25 +2318,24 @@ function renderHealthDashboard() {
           </div>
           ${fourPhasesBar}
           ${cycleInfo.alertaSangramento ? `<div class="badge b-danger" style="margin-top:6px">⚠️ Sangramento ativo há ${cycleInfo.diaCiclo} dias (acima da média)</div>` : ''}
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0">
-            <div class="list-item" style="margin:0"><div><div class="item-sub">Fase / Estado Atual</div><div class="item-title" style="color:${cycleInfo.cor}">${_escH(cycleInfo.fase)}</div></div></div>
-            <div class="list-item" style="margin:0"><div><div class="item-sub">Propensão à Gravidez</div><div class="item-title">${_escH(cycleInfo.propensaoGravidez)}</div></div></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;margin:8px 0">
+            <div class="list-item" style="margin:0"><div><div class="item-sub">Fase / Estado</div><div class="item-title" style="color:${cycleInfo.cor}">${_escH(cycleInfo.fase)}</div></div></div>
+            <div class="list-item" style="margin:0"><div><div class="item-sub">Propensão Gravidez</div><div class="item-title">${_escH(cycleInfo.propensaoGravidez)}</div></div></div>
             ${cycleInfo.proxMenstruacaoISO ? `<div class="list-item" style="margin:0"><div><div class="item-sub">Próxima Menstruação</div><div class="item-title">${cycleInfo.proxMenstruacaoISO.split('-').reverse().join('/')} (${cycleInfo.diasParaProxima >= 0 ? `em ${cycleInfo.diasParaProxima}d` : `${Math.abs(cycleInfo.diasParaProxima)}d atraso`})</div></div></div>` : ''}
-            ${cycleInfo.proxFertilIniISO ? `<div class="list-item" style="margin:0"><div><div class="item-sub">Janela Fértil Prevista</div><div class="item-title">${cycleInfo.proxFertilIniISO.slice(5).split('-').reverse().join('/')} a ${cycleInfo.proxFertilFimISO.slice(5).split('-').reverse().join('/')}</div></div></div>` : ''}
           </div>
-          <p class="item-sub">💡 <strong>Conduta R.A.T.C.H.E.T.:</strong> ${_escH(cycleInfo.orientacao)}</p>
+          ${buildFloStyleCalendarHtml(active, cycleInfo, registrosPerfil)}
+          <p class="item-sub" style="margin-top:8px">💡 <strong>Conduta R.A.T.C.H.E.T.:</strong> ${_escH(cycleInfo.orientacao)}</p>
         </div>`;
     }
   }
 
-  // Barra de progresso nutricional auxiliar
   const macroBar = (lbl, cur, target, unit, color) => {
     const pct = Math.min(100, Math.round((cur / Math.max(1, target)) * 100));
     return `
       <div style="background:rgba(255,255,255,.03);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.07)">
-        <div style="display:flex;justify-content:space-between;font-size:.78rem">
+        <div style="display:flex;justify-content:space-between;font-size:.76rem">
           <span>${lbl}</span>
-          <strong>${cur} / ${target} ${unit} (${pct}%)</strong>
+          <strong>${cur} / ${target} ${unit}</strong>
         </div>
         <div style="height:6px;background:rgba(255,255,255,.1);border-radius:4px;margin-top:5px;overflow:hidden">
           <div style="height:100%;width:${pct}%;background:${color}"></div>
@@ -1776,7 +2346,7 @@ function renderHealthDashboard() {
   const mealsListHtml = mealsToday.length
     ? `<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${mealsToday.map((m) => `
         <div class="list-item" style="margin:0;align-items:center">
-          ${m.foto_url ? `<img src="${_escH(m.foto_url)}" alt="Prato" style="width:52px;height:52px;object-fit:cover;border-radius:8px;margin-right:10px"/>` : ''}
+          ${m.foto_url ? `<img src="${_escH(m.foto_url)}" alt="Prato" style="width:48px;height:48px;object-fit:cover;border-radius:8px;margin-right:10px"/>` : ''}
           <div style="flex:1">
             <div class="item-title">${_escH(m.titulo)}</div>
             <div class="item-sub">${_escH(m.detalhes || '')}</div>
@@ -1784,16 +2354,16 @@ function renderHealthDashboard() {
         </div>`).join('')}</div>`
     : `<p class="item-sub" style="margin-top:6px">Nenhuma refeição registrada hoje para ${_escH(active.nome)}.</p>`;
 
-  const vitalsHistory = registrosPerfil.filter((r) => ['PRESSAO_ARTERIAL', 'GLICEMIA'].includes(r.categoria)).slice(0, 12);
+  const vitalsHistory = registrosPerfil.filter((r) => ['PRESSAO_ARTERIAL', 'GLICEMIA'].includes(r.categoria)).slice(0, 10);
   const vitalsTableHtml = vitalsHistory.length
     ? `<div style="overflow-x:auto;margin-top:8px">
-        <table style="width:100%;border-collapse:collapse;font-size:.82rem">
+        <table style="width:100%;border-collapse:collapse;font-size:.8rem">
           <thead>
             <tr style="border-bottom:1px solid rgba(255,255,255,.15);text-align:left;color:var(--muted)">
-              <th style="padding:6px">Data / Hora</th>
-              <th style="padding:6px">Medição</th>
-              <th style="padding:6px">Desvio vs. Habitual</th>
-              <th style="padding:6px">Contexto</th>
+              <th style="padding:5px">Data/Hora</th>
+              <th style="padding:5px">Medição</th>
+              <th style="padding:5px">Desvio</th>
+              <th style="padding:5px">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -1803,19 +2373,33 @@ function renderHealthDashboard() {
               if (v.categoria === 'PRESSAO_ARTERIAL' && avgSis) {
                 const dS = Number(v.valor_numerico) - avgSis;
                 const dD = Number(v.valor_secundario || 80) - avgDia;
-                desvioTxt = `${dS >= 0 ? `+${dS}` : dS} / ${dD >= 0 ? `+${dD}` : dD} mmHg`;
+                desvioTxt = `${dS >= 0 ? `+${dS}` : dS}/${dD >= 0 ? `+${dD}` : dD}`;
               }
               return `<tr style="border-bottom:1px solid rgba(255,255,255,.06)">
-                <td style="padding:6px">${_escH(dt)}</td>
-                <td style="padding:6px"><strong>${_escH(v.titulo)}</strong></td>
-                <td style="padding:6px">${_escH(desvioTxt)}</td>
-                <td style="padding:6px"><span class="badge ${v.gravidade === 'ALTA' ? 'b-danger' : v.gravidade === 'MEDIA' ? 'b-warn' : 'b-ok'}">${_escH(v.detalhes || v.gravidade || 'Normal')}</span></td>
+                <td style="padding:5px">${_escH(dt)}</td>
+                <td style="padding:5px"><strong>${_escH(v.titulo)}</strong></td>
+                <td style="padding:5px">${_escH(desvioTxt)}</td>
+                <td style="padding:5px"><span class="badge ${v.gravidade === 'ALTA' ? 'b-danger' : v.gravidade === 'MEDIA' ? 'b-warn' : 'b-ok'}">${_escH(v.detalhes || v.gravidade || 'Normal')}</span></td>
               </tr>`;
             }).join('')}
           </tbody>
         </table>
       </div>`
     : `<p class="item-sub">Nenhuma medição de pressão ou glicemia registrada ainda.</p>`;
+
+  const calVidaHtml = calPerfil.length
+    ? calPerfil.slice(0, 12).map((item) => {
+        const dtBr = String(item.data_alvo || '').split('-').reverse().join('/');
+        return `
+          <div class="list-item">
+            <div>
+              <div class="item-title">${_escH(item.titulo)} <span class="badge ${item.status === 'CONCLUIDO' ? 'b-ok' : 'b-warn'}">${_escH(item.categoria)}</span></div>
+              <div class="item-sub">Alvo: <strong>${_escH(dtBr)}</strong> · Aviso ${item.antecedencia_alerta_dias || 30}d antes · Horizonte ${_escH(item.horizonte || 'MEDIO')}</div>
+            </div>
+            ${item.status !== 'CONCLUIDO' ? `<button type="button" class="btn-ok" onclick="completePreventiveCalendarItem('${item.id}')">✓ Concluir</button>` : ''}
+          </div>`;
+      }).join('')
+    : `<p class="item-sub">Nenhum exame ou marco preventivo projetado ainda. Clique em "+ Marco / Exame" ou peça ao R.A.T.C.H.E.T. para gerar seu Calendário de Vida.</p>`;
 
   const vacinasHtml = vacinasPerfil.length
     ? vacinasPerfil.map((v) => `
@@ -1824,13 +2408,12 @@ function renderHealthDashboard() {
             <div class="item-title">${_escH(v.vacina_nome)} <span class="badge ${v.status === 'APLICADA' ? 'b-ok' : v.status === 'ATRASADA' ? 'b-danger' : 'b-warn'}">${_escH(v.status)}</span></div>
             <div class="item-sub">${v.data_aplicacao ? `Aplicada em ${v.data_aplicacao}` : v.data_prevista ? `Prevista: ${v.data_prevista}` : 'Calendário preventivo'}</div>
           </div>
-          ${v.status !== 'APLICADA' ? `<button type="button" class="btn-ok" onclick="markVaccineApplied('${v.id}')">✓ Marcar Aplicada</button>` : ''}
+          ${v.status !== 'APLICADA' ? `<button type="button" class="btn-ok" onclick="markVaccineApplied('${v.id}')">✓ Aplicada</button>` : ''}
         </div>`).join('')
-    : `<p class="item-sub">Nenhuma vacina registrada para ${_escH(active.nome)}. Clique em "+ Vacina" ou peça ao R.A.T.C.H.E.T. para montar o calendário vacinal (${_escH(lifecycle.label)}).</p>`;
+    : `<p class="item-sub">Nenhuma vacina registrada para ${_escH(active.nome)}.</p>`;
 
-  const tRow = circStatus.todayRow;
+  const correlations = buildCorrelationInsights(circStatus, pctAgua, pctKcal, activeSpots);
 
-  // Resumo antropométrico visível no cabeçalho
   const bioSummaryBits = [
     `Estágio: <strong>${_escH(lifecycle.label)}</strong>`,
     `Altura: <strong>${altCm ? `${altCm} cm` : '—'}</strong>`,
@@ -1839,53 +2422,83 @@ function renderHealthDashboard() {
     `IMC: <strong>${imc || '—'}</strong>`,
     bioExt.gordura_pct ? `%GC: <strong>${bioExt.gordura_pct}%</strong>` : null,
     bioExt.massa_magra_kg ? `MM: <strong>${bioExt.massa_magra_kg} kg</strong>` : null,
+    liqPct != null ? `Líquido: <strong>${liqPct}%</strong>` : null,
+    ossKg != null ? `Óssea: <strong>${ossKg} kg</strong>` : null,
     bioExt.abdomen_cm ? `Abd: <strong>${bioExt.abdomen_cm} cm</strong>` : null,
-    bioExt.cintura_cm ? `Cint: <strong>${bioExt.cintura_cm} cm</strong>` : null,
-    bioExt.quadril_cm ? `Quad: <strong>${bioExt.quadril_cm} cm</strong>` : null,
     bioExt.panturrilha_cm ? `Pant: <strong>${bioExt.panturrilha_cm} cm</strong>` : null,
     `Sangue: <strong>${_escH(active.tipo_sanguineo || '—')}</strong>`
   ].filter(Boolean).join(' · ');
 
   dynamicRoot.innerHTML = `
-    <div class="card">
+    <!-- CABEÇALHO DO PRONTUÁRIO & SELETOR DE PERFIS -->
+    <div class="card aura-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <h2>🩺 Prontuário & Antropometria (${_escH(active.nome)})</h2>
+        <h2>🩺 Cockpit Clínico R.A.T.C.H.E.T. (${_escH(active.nome)})</h2>
         <div class="actions-row">
           <button type="button" class="btn-info" onclick="openHealthProfileModal()">Editar Prontuário & Medidas</button>
-          <button type="button" class="btn-ghost" onclick="typeof selectAgent==='function' && (selectAgent('ratchet'), showTab('jarvis'))">Consultar R.A.T.C.H.E.T.</button>
+          <button type="button" class="btn-ghost" onclick="typeof selectAgent==='function' && selectAgent('ratchet'); typeof showTab==='function' && showTab('conselho')">Consultar R.A.T.C.H.E.T.</button>
         </div>
       </div>
       <div class="actions-row" style="margin-top:8px;flex-wrap:wrap">${pillsHtml}</div>
       <div class="item-sub" style="margin-top:8px;line-height:1.5">${bioSummaryBits}</div>
     </div>
 
-    <!-- HOLOGRAMA ANATÔMICO 3D VOLUMÉTRICO + CRONOBIOLOGIA CIRCADIANA -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-bottom:12px">
-      <div class="card" style="margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at center, ${accent}22 0%, rgba(10,15,25,.96) 76%);border:1px solid ${accent}44">
-        <div id="hAvatarSideBadge" class="badge" style="border-color:${accent};color:${accent};margin-bottom:4px">
-          3D · Vista Anterior (Frente)
+    <!-- COCKPIT RESPONSIVO EM 3 COLUNAS (DESKTOP) / PILHA (MOBILE) -->
+    <div class="cockpit-grid-3">
+      <!-- COLUNA ESQUERDA: GAUGES, RADAR HOLÍSTICO & BIOMETRIA -->
+      <div class="cockpit-col">
+        <div class="card aura-card" style="margin:0">
+          <h2>🎯 Anéis de Progresso Hoje</h2>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px">
+            ${buildProgressRingSvg('Wellness Score', wellnessScore, 'Índice Global', accent)}
+            ${buildProgressRingSvg('Hidratação', pctAgua, `${aguaHoje}/${metaAgua} ml`, '#38bdf8')}
+            ${buildProgressRingSvg('Calorias', pctKcal, `${sumKcal}/${nutTargets.kcal} kcal`, '#f59e0b')}
+            ${buildProgressRingSvg('Prontidão', readinessPct, circStatus.durHoje != null ? `Sono ${circStatus.durHoje}h` : 'Basal', '#10b981')}
+          </div>
         </div>
-        <div class="item-sub" style="font-size:.72rem;margin-bottom:4px">Arraste com o dedo para girar 360°</div>
-        <div id="hAvatar3DHost" style="width:100%;height:310px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab">
-          <span class="item-sub">Inicializando malha 3D...</span>
+
+        <div class="card aura-card" style="margin:0">
+          <h2>🕸️ Radar Holístico (5 Pilares)</h2>
+          ${buildHolisticRadarSvg(radarScores, accent)}
         </div>
-        <div class="actions-row" style="margin-top:8px;flex-wrap:wrap;justify-content:center">
-          <button type="button" id="btnAvatarSpin" class="btn-ghost" onclick="toggleAvatarSpin()">${avatarAutoSpin ? '⏸ Pausar Giro' : '▶ Girar 360°'}</button>
-          <button type="button" class="btn-ghost" onclick="flipAvatarView()">🔄 Frente / Perfil / Costas</button>
+
+        <div class="card aura-card" style="margin:0">
+          <h2>💓 Biometria & Telemetria</h2>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px;font-size:.8rem">
+            <div class="list-item" style="margin:0"><div><div class="item-sub">FC Repouso</div><div class="item-title">${tRow?.fcr_bpm ? `${tRow.fcr_bpm} bpm` : 'Neutro'}</div></div></div>
+            <div class="list-item" style="margin:0"><div><div class="item-sub">VFC / HRV</div><div class="item-title">${tRow?.vfc_ms ? `${tRow.vfc_ms} ms` : 'Neutro'}</div></div></div>
+            <div class="list-item" style="margin:0"><div><div class="item-sub">SpO₂ / Temp</div><div class="item-title">${tRow?.spo2_pct ? `${tRow.spo2_pct}%` : '—'} · ${tRow?.temperatura_c ? `${tRow.temperatura_c}°C` : '—'}</div></div></div>
+            <div class="list-item" style="margin:0"><div><div class="item-sub">TMB Estimada</div><div class="item-title">${Math.round(nutTargets.kcal / 1.42)} kcal/d</div></div></div>
+          </div>
         </div>
-        <div class="actions-row" style="margin-top:6px;flex-wrap:wrap;justify-content:center">
-          <button type="button" class="${active.usar_anatomia_adaptada !== false ? 'btn-info' : 'btn-ghost'}" onclick="toggleProfileVisualPref('usar_anatomia_adaptada')">
-            ${active.usar_anatomia_adaptada !== false ? '🧬 Anatomia Adaptada: ON' : '🛡️ Versão Curinga: ON'}
-          </button>
-          <button type="button" class="${active.mostrar_sinais_alerta !== false ? 'btn-info' : 'btn-ghost'}" onclick="toggleProfileVisualPref('mostrar_sinais_alerta')">
-            ${active.mostrar_sinais_alerta !== false ? '🚨 Sinais: Visíveis' : '🙈 Sinais: Ocultos'}
-          </button>
-        </div>
-        <div style="margin-top:8px;text-align:center">${spotsBadgesHtml}</div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:10px">
-        <div class="card" style="margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <!-- COLUNA CENTRAL: AVATAR 3D ORGÂNICO FRESNEL, CRONOBIOLOGIA & CICLO FLO -->
+      <div class="cockpit-col">
+        <div class="card aura-card" style="margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <div id="hAvatarSideBadge" class="badge" style="border-color:${accent};color:${accent};margin-bottom:4px">
+            3D Orgânico · Vista Anterior (Frente)
+          </div>
+          <div class="item-sub" style="font-size:.72rem;margin-bottom:4px">Arraste com o dedo para girar 360°</div>
+          <div id="hAvatar3DHost" style="width:100%;height:310px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab">
+            <span class="item-sub">Inicializando malha orgânica 3D...</span>
+          </div>
+          <div class="actions-row" style="margin-top:8px;flex-wrap:wrap;justify-content:center">
+            <button type="button" id="btnAvatarSpin" class="btn-ghost" onclick="toggleAvatarSpin()">${avatarAutoSpin ? '⏸ Pausar Giro' : '▶ Girar 360°'}</button>
+            <button type="button" class="btn-ghost" onclick="flipAvatarView()">🔄 Frente / Perfil / Costas</button>
+          </div>
+          <div class="actions-row" style="margin-top:6px;flex-wrap:wrap;justify-content:center">
+            <button type="button" class="${active.usar_anatomia_adaptada !== false ? 'btn-info' : 'btn-ghost'}" onclick="toggleProfileVisualPref('usar_anatomia_adaptada')">
+              ${active.usar_anatomia_adaptada !== false ? '🧬 Anatomia Adaptada: ON' : '🛡️ Versão Curinga: ON'}
+            </button>
+            <button type="button" class="${active.mostrar_sinais_alerta !== false ? 'btn-info' : 'btn-ghost'}" onclick="toggleProfileVisualPref('mostrar_sinais_alerta')">
+              ${active.mostrar_sinais_alerta !== false ? '🚨 Sinais: Visíveis' : '🙈 Sinais: Ocultos'}
+            </button>
+          </div>
+          <div style="margin-top:8px;text-align:center">${spotsBadgesHtml}</div>
+        </div>
+
+        <div class="card aura-card" style="margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           ${buildCircadianClockSvg(circStatus)}
           <div style="flex:1;min-width:150px">
             <div class="item-title">🌙 Cronobiologia Hoje</div>
@@ -1897,85 +2510,93 @@ function renderHealthDashboard() {
           </div>
         </div>
 
-        <div class="card" style="margin:0">
-          <div class="item-sub">💧 Hidratação Adaptativa Hoje</div>
-          <div class="item-title" style="font-size:1.25rem">${aguaHoje} ml <span style="font-size:.85rem;color:var(--muted)">(${pctAgua}% de ${metaAgua} ml)</span></div>
-          <div class="item-sub">Ritmo circadiano: ~${Math.round(metaAgua * 0.7)} ml até 17h · ~${Math.round(metaAgua * 0.3)} ml até 21h</div>
-        </div>
+        ${cycleCardHtml}
+      </div>
 
-        <div class="card" style="margin:0">
-          <div class="item-sub">🧠 Estado Subjetivo Hoje</div>
-          <div class="item-sub">
-            Energia: <strong>${tRow?.energia_nivel ? `${tRow.energia_nivel}/10` : '5/10 (neutro)'}</strong> ·
-            Humor: <strong>${tRow?.humor_nivel ? `${tRow.humor_nivel}/10` : '5/10'}</strong> ·
-            Foco: <strong>${tRow?.clareza_mental ? `${tRow.clareza_mental}/10` : '5/10'}</strong> ·
-            Apetite: <strong>${tRow?.apetite_nivel ? `${tRow.apetite_nivel}/10` : '5/10'}</strong>
+      <!-- COLUNA DIREITA: SONO SEMANAL/HIPNOGRAMA, NUTRIÇÃO, CORRELAÇÕES & AÇÕES -->
+      <div class="cockpit-col">
+        <div class="card aura-card" style="margin:0">
+          <h2>⚡ Registro Rápido & Telemetria</h2>
+          <div class="actions-row" style="margin-top:8px;flex-wrap:wrap">
+            <button type="button" class="btn-info" onclick="quickLogWater(250)">+250 ml</button>
+            <button type="button" class="btn-info" onclick="quickLogWater(500)">+500 ml</button>
+            <button type="button" class="btn-ok" onclick="openMealLogModal()">🍽️ Refeição / Foto</button>
+            <button type="button" class="btn-ok" onclick="logWakeUpAdjust()">☀️ Sono (0h+)</button>
+            <button type="button" class="btn-ghost" onclick="logDaytimeNap()">💤 Cochilo</button>
+            <button type="button" class="btn-ghost" onclick="logWellnessPulse()">⚡ Energia/Humor</button>
+            <button type="button" class="btn-ghost" onclick="openHealthProfileModal()">📏 Medidas/BIA</button>
+            <button type="button" class="btn-ghost" onclick="quickLogBloodPressure()">🩺 Pressão</button>
+            <button type="button" class="btn-ghost" onclick="quickLogGlucose()">🩸 Glicemia</button>
           </div>
         </div>
+
+        <div class="card aura-card" style="margin:0">
+          <h2>😴 Arquitetura Semanal do Sono & Ciclos REM</h2>
+          ${buildWeeklySleepAndHypnogramSvg(circPerfil, registrosPerfil, Number(circStatus.molde.meta_sono_horas || 7.5))}
+        </div>
+
+        <div class="card aura-card" style="margin:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2>🥗 Nutrição & Macros Hoje</h2>
+            <button type="button" class="btn-info" onclick="openMealLogModal()">+ Prato / Foto</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px">
+            ${macroBar('🔥 Calorias', sumKcal, nutTargets.kcal, 'kcal', '#f59e0b')}
+            ${macroBar('🥩 Proteínas', sumProt, nutTargets.prot, 'g', '#10b981')}
+            ${macroBar('🌾 Carboidratos', sumCarb, nutTargets.carb, 'g', '#38bdf8')}
+            ${macroBar('🥑 Gorduras', sumGord, nutTargets.gord, 'g', '#a855f7')}
+          </div>
+          ${mealsListHtml}
+        </div>
+
+        <div class="card aura-card" style="margin:0">
+          <h2>🧬 Matriz de Correlação Preditiva</h2>
+          ${correlations.map((c) => `
+            <div class="list-item" style="margin-top:6px">
+              <div>
+                <div class="item-title">${_escH(c.par)} <span class="badge b-warn">${_escH(c.forca)}</span></div>
+                <div class="item-sub">${_escH(c.texto)}</div>
+              </div>
+            </div>`).join('')}
+        </div>
       </div>
     </div>
 
-    <!-- REGISTRO RÁPIDO (1 TOQUE) -->
-    <div class="card">
-      <h2>⚡ Registro Rápido & Telemetria Diária</h2>
-      <div class="actions-row" style="margin-top:8px;flex-wrap:wrap">
-        <button type="button" class="btn-info" onclick="quickLogWater(250)">+250 ml Água</button>
-        <button type="button" class="btn-info" onclick="quickLogWater(500)">+500 ml Água</button>
-        <button type="button" class="btn-ok" onclick="openMealLogModal()">🍽️ Refeição / Foto</button>
-        <button type="button" class="btn-ok" onclick="logWakeUpAdjust()">☀️ Acordei / Sono (0h+)</button>
-        <button type="button" class="btn-ghost" onclick="logDaytimeNap()">💤 Cochilo / Sesta</button>
-        <button type="button" class="btn-ghost" onclick="logWellnessPulse()">⚡ Energia / Humor / Apetite</button>
-        <button type="button" class="btn-ghost" onclick="openHealthProfileModal()">📏 Peso & Circunferências</button>
-        <button type="button" class="btn-ghost" onclick="quickLogBloodPressure()">🩺 Pressão (mmHg)</button>
-        <button type="button" class="btn-ghost" onclick="quickLogGlucose()">🩸 Glicemia (mg/dL)</button>
+    <!-- SEÇÕES LONGITUDINAIS: PRESSÃO/GLICEMIA, CALENDÁRIO DE VIDA PREVENTIVO, VACINAS & ROTINAS -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
+      <div class="card aura-card" style="margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2>📊 Pressão Arterial & Glicemia</h2>
+          <span class="item-sub">${avgSis ? `Média: <strong>${avgSis}/${avgDia} mmHg</strong>` : 'Ref: 120/80 mmHg'}</span>
+        </div>
+        ${buildBpSparklineSvg(bpRows)}
+        ${vitalsTableHtml}
+      </div>
+
+      <div class="card aura-card" style="margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2>🗓️ Calendário de Vida (Exames & Consultas)</h2>
+          <button type="button" class="btn-info" onclick="addPreventiveCalendarItem()">+ Marco / Exame</button>
+        </div>
+        <div style="margin-top:8px">${calVidaHtml}</div>
+      </div>
+
+      <div class="card aura-card" style="margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2>💉 Carteira Vacinal (PNI / SBIm)</h2>
+          <button type="button" class="btn-info" onclick="addVaccineRecord()">+ Vacina</button>
+        </div>
+        <div style="margin-top:8px">${vacinasHtml}</div>
+      </div>
+
+      <div class="card aura-card" style="margin:0">
+        <h2>⏰ Rotinas & Lembretes Ativos</h2>
+        <div id="hRoutinesList"></div>
       </div>
     </div>
 
-    <!-- NUTRIÇÃO, REFEIÇÕES & CALORIAS / MACROS (CONSUMIDO VS IDEAL) -->
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <h2>🥗 Nutrição, Refeições & Metas Diárias (${_escH(active.nome)})</h2>
-        <button type="button" class="btn-info" onclick="openMealLogModal()">+ Registrar Prato / Foto</button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px">
-        ${macroBar('🔥 Calorias', sumKcal, nutTargets.kcal, 'kcal', '#f59e0b')}
-        ${macroBar('🥩 Proteínas', sumProt, nutTargets.prot, 'g', '#10b981')}
-        ${macroBar('🌾 Carboidratos', sumCarb, nutTargets.carb, 'g', '#38bdf8')}
-        ${macroBar('🥑 Gorduras', sumGord, nutTargets.gord, 'g', '#a855f7')}
-      </div>
-      ${mealsListHtml}
-    </div>
-
-    ${cycleCardHtml}
-
-    <!-- PRESSÃO ARTERIAL, GLICEMIA & HISTÓRICO COM TIMESTAMP -->
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <h2>📊 Pressão Arterial, Glicemia & Histórico Clínico</h2>
-        <span class="item-sub">${avgSis ? `Média habitual: <strong>${avgSis}/${avgDia} mmHg</strong>` : 'Referência: 120/80 mmHg'}</span>
-      </div>
-      ${buildBpSparklineSvg(bpRows)}
-      ${vitalsTableHtml}
-    </div>
-
-    <!-- CARTEIRA VACINAL & CAMPANHAS PREVENTIVAS -->
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <h2>💉 Carteira Vacinal & Campanhas Preventivas</h2>
-        <button type="button" class="btn-info" onclick="addVaccineRecord()">+ Vacina</button>
-      </div>
-      <div style="margin-top:8px">${vacinasHtml}</div>
-    </div>
-
-    <!-- ROTINAS & LEMBRETES ATIVOS -->
-    <div class="card">
-      <h2>⏰ Rotinas & Lembretes Ativos (R.A.T.C.H.E.T.)</h2>
-      <div id="hRoutinesList"></div>
-    </div>
-
-    <!-- LINHA DO TEMPO CLÍNICA RECENTE -->
-    <div class="card">
-      <h2>📋 Registros Clínicos Recentes</h2>
+    <div class="card aura-card" style="margin-top:12px">
+      <h2>📋 Linha do Tempo Clínica Recente</h2>
       <div id="hTimelineList"></div>
     </div>
   `;
@@ -2073,6 +2694,17 @@ function renderHealthTimeline(registros) {
     </div>`).join('');
 }
 
+// Aguarda a resolução da sessão autenticada antes de travar o prontuário ativo
 document.addEventListener('DOMContentLoaded', () => {
   if (typeof db !== 'undefined') loadHealthData().catch(() => {});
+  let authChecks = 0;
+  const authSyncPoll = setInterval(() => {
+    authChecks++;
+    if (typeof currentProfile !== 'undefined' && currentProfile?.id && lastBoundLoginUserId !== currentProfile.id) {
+      renderHealthDashboard();
+      clearInterval(authSyncPoll);
+    } else if (authChecks >= 25) {
+      clearInterval(authSyncPoll);
+    }
+  }, 300);
 });
