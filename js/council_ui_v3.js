@@ -429,7 +429,8 @@ window.CouncilUIV3 = (() => {
     if (typeof window.callJarvisBrain !== 'function' || window.callJarvisBrain.__v3Wrapped) return;
     const originalFn = window.callJarvisBrain;
     const wrapped = async function (body) {
-      if (body && pendingVisionImage && body.acao !== 'sintetizar_voz') {
+      const isChatCall = !body?.acao || body.acao === 'consultar' || body.acao === 'conselho';
+      if (body && pendingVisionImage && isChatCall) {
         body.imagem_base64 = pendingVisionImage.base64;
         body.imagem_mime = pendingVisionImage.mime;
         body.imagem_nome = pendingVisionImage.name;
