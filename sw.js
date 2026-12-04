@@ -1,15 +1,15 @@
-const CACHE_NAME = 'jarvis-v33';
+const CACHE_NAME = 'jarvis-v34';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=33',
-  './js/core.js?v=33',
-  './js/finance.js?v=33',
-  './js/voice.js?v=33',
-  './js/health.js?v=33',
-  './js/council_ui_v3.js?v=33',
-  './js/council.js?v=33'
+  './css/style.css?v=34',
+  './js/core.js?v=34',
+  './js/finance.js?v=34',
+  './js/voice.js?v=34',
+  './js/health.js?v=34',
+  './js/council_ui_v3.js?v=34',
+  './js/council.js?v=34'
 ];
 
 self.addEventListener('install', (e) => {
