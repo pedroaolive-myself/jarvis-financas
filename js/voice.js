@@ -463,8 +463,10 @@ window.VoiceHub = (() => {
       if (seq !== activePlaySeq) return;
       utter.onend = () => { if (seq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; } };
       utter.onerror = () => { if (seq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; } };
+           usingBrowserTts = true;
       notifyPlayState('playing');
       window.speechSynthesis.speak(utter);
+
     } catch {
       if (seq === activePlaySeq) { notifyPlayState('idle'); activeStateCb = null; }
     }
@@ -478,7 +480,10 @@ window.VoiceHub = (() => {
     const clean = stripMarkdownForSpeech(text);
     if (!clean) return;
 
-    activeStateCb = typeof onStateChange === 'function' ? onStateChange : null;
+       activeStateCb = typeof onStateChange === 'function' ? onStateChange : null;
+    activeSpeakerName = agentMeta?.nome || 'Áudio';
+    activeSpeakerColor = agentMeta?.visual_config?.cor_primaria || '#38bdf8';
+    usingBrowserTts = false;
     const mySeq = ++activePlaySeq;
     notifyPlayState('loading');
 
