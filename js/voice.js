@@ -13,9 +13,13 @@ window.VoiceHub = (() => {
   let toastTimer = null;
 
   const sharedAudio = new Audio();
-  let activePlaySeq = 0;
+    let activePlaySeq = 0;
   let activeStateCb = null;
   let lastBlobUrl = null;
+  let playbackState = 'idle';
+  let activeSpeakerName = 'Áudio';
+  let activeSpeakerColor = '#38bdf8';
+  let usingBrowserTts = false;
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
   // Pré-carrega lista de vozes do navegador para evitar array vazio no 1º clique
@@ -26,7 +30,58 @@ window.VoiceHub = (() => {
     } catch {}
   }
 
+  function ensureMiniPlayerEl() {
+    let el = document.getElementById('voiceHubMiniPlayer');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'voiceHubMiniPlayer';
+    el.className = 'vh-mini-player hidden';
+    el.innerHTML = `
+      <span class="vh-mini-dot"></span>
+      <span class="vh-mini-label">Áudio</span>
+      <button type="button" class="vh-mini-btn" id="vhMiniToggle" title="Pausar / Continuar">⏸</button>
+      <button type="button" class="vh-mini-btn" id="vhMiniStop" title="Finalizar áudio">⏹</button>
+    `;
+    document.body.appendChild(el);
+    el.querySelector('#vhMiniToggle')?.addEventListener('click', async () => {
+      if (playbackState === 'playing') pauseVoicePlayback();
+      else if (playbackState === 'paused') await resumeVoicePlayback();
+    });
+    el.querySelector('#vhMiniStop')?.addEventListener('click', () => stopVoicePlayback());
+    return el;
+  }
+
+  function syncMiniPlayerUI(state) {
+    const el = ensureMiniPlayerEl();
+    const dot = el.querySelector('.vh-mini-dot');
+    const lbl = el.querySelector('.vh-mini-label');
+    const btnToggle = el.querySelector('#vhMiniToggle');
+    if (state === 'idle') {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    el.style.borderColor = activeSpeakerColor || '#38bdf8';
+    if (dot) {
+      dot.style.background = activeSpeakerColor || '#38bdf8';
+      dot.classList.toggle('pulsing', state === 'loading' || state === 'playing');
+    }
+    if (lbl) {
+      lbl.textContent = state === 'loading'
+        ? `${activeSpeakerName} · gerando…`
+        : state === 'paused'
+          ? `${activeSpeakerName} · pausado`
+          : activeSpeakerName;
+    }
+    if (btnToggle) {
+      btnToggle.disabled = state === 'loading';
+      btnToggle.textContent = state === 'paused' ? '▶' : '⏸';
+    }
+  }
+
   function notifyPlayState(state) {
+    playbackState = state;
+    try { syncMiniPlayerUI(state); } catch {}
     if (typeof activeStateCb === 'function') {
       try { activeStateCb(state); } catch {}
     }
@@ -34,6 +89,7 @@ window.VoiceHub = (() => {
 
   function stopVoicePlayback() {
     activePlaySeq++;
+    usingBrowserTts = false;
     try {
       sharedAudio.pause();
       sharedAudio.currentTime = 0;
@@ -48,20 +104,35 @@ window.VoiceHub = (() => {
   }
 
   function pauseVoicePlayback() {
+    if (usingBrowserTts && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
+      try {
+        window.speechSynthesis.pause();
+        notifyPlayState('paused');
+        return true;
+      } catch {}
+    }
     if (!sharedAudio.paused && sharedAudio.src && sharedAudio.src !== SILENT_WAV) {
       sharedAudio.pause();
       notifyPlayState('paused');
       return true;
     }
-    stopVoicePlayback();
     return false;
   }
 
   async function resumeVoicePlayback() {
+    if (usingBrowserTts && 'speechSynthesis' in window && window.speechSynthesis.paused) {
+      try {
+        window.speechSynthesis.resume();
+        notifyPlayState('playing');
+        return true;
+      } catch {}
+    }
     if (sharedAudio.paused && sharedAudio.src && sharedAudio.src !== SILENT_WAV) {
-      await sharedAudio.play();
-      notifyPlayState('playing');
-      return true;
+      try {
+        await sharedAudio.play();
+        notifyPlayState('playing');
+        return true;
+      } catch {}
     }
     return false;
   }
