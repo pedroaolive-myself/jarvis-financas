@@ -1038,3 +1038,49 @@ window.CouncilUIV3 = (() => {
     evalProposal
   };
 })();
+// === COMPOSITOR COMPACTO DIRETO PELOS IDS (SEM MEXER NO INDEX.HTML) ===
+(() => {
+  if (!document.getElementById('fixComposerSimple')) {
+    const st = document.createElement('style');
+    st.id = 'fixComposerSimple';
+    st.textContent = `
+      .wa-composer-row { display:flex !important; align-items:flex-end !important; gap:8px !important; width:100% !important; margin:6px 0 8px !important; }
+      .wa-composer-row #chatInput { flex:1 1 auto !important; min-width:0 !important; width:auto !important; min-height:44px !important; max-height:150px !important; margin:0 !important; padding:10px 14px !important; border-radius:20px !important; background:#272b33 !important; color:#f1f5f9 !important; border:1px solid #3f4552 !important; }
+      .wa-composer-row #btnMicVoice, .wa-composer-row #btnChatSend { width:44px !important; height:44px !important; min-width:44px !important; max-width:44px !important; flex:0 0 44px !important; padding:0 !important; margin:0 !important; border-radius:50% !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; font-size:1.05rem !important; }
+      .wa-composer-row #btnMicVoice { background:#272b33 !important; color:#e2e8f0 !important; border:1px solid #3f4552 !important; }
+      .wa-composer-row #btnMicVoice.mic-active { background:#dc2626 !important; border-color:#ef4444 !important; color:#fff !important; }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function fixComposer() {
+    const form = document.getElementById('chatForm');
+    const input = document.getElementById('chatInput');
+    const send = document.getElementById('btnChatSend');
+    const mic = document.getElementById('btnMicVoice');
+    if (!form || !input || !send) return;
+
+    let row = form.querySelector('.wa-composer-row');
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'wa-composer-row';
+      input.parentNode.insertBefore(row, input);
+    }
+    if (input.parentNode !== row) row.appendChild(input);
+    if (mic && mic.parentNode !== row) row.appendChild(mic);
+    if (send.parentNode !== row) row.appendChild(send);
+
+    if (mic && !mic.dataset.compactBound) {
+      mic.dataset.compactBound = '1';
+      const trimMic = () => {
+        const want = mic.classList.contains('mic-active') ? '⏹️' : '🎙️';
+        if (mic.textContent.trim() !== want) mic.textContent = want;
+      };
+      trimMic();
+      new MutationObserver(trimMic).observe(mic, { childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    }
+  }
+
+  fixComposer();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fixComposer);
+})();
