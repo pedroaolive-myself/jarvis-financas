@@ -82,20 +82,56 @@ async function copyToClipboard(text, btnEl) {
 
 function buildMsgActionsEl(meta) {
   const mid = registerChatMsg(meta);
-  const bar = document.createElement('div');
-  bar.className = 'msg-actions';
+  const wrap = document.createElement('div');
+  wrap.className = 'wa-actions-wrap';
+  wrap.style.position = 'relative';
+  wrap.style.display = 'inline-flex';
+  wrap.style.alignSelf = meta.role === 'user' ? 'flex-end' : 'flex-start';
+
+  const dots = document.createElement('button');
+  dots.type = 'button';
+  dots.className = 'wa-dots-btn';
+  dots.title = 'Opções da mensagem';
+  dots.textContent = '⋮';
+
+  const pop = document.createElement('div');
+  pop.className = 'wa-actions-popover';
   if (meta.role === 'user') {
-    bar.innerHTML = `
+    pop.innerHTML = `
       <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)">📋 Copiar</button>
       <button type="button" class="msg-act-btn" onclick="editChatMsg('${mid}')">✎ Editar</button>`;
   } else {
-    bar.innerHTML = `
+    pop.innerHTML = `
       <button type="button" class="msg-act-btn" onclick="speakChatMsg('${mid}', this)">🔊 Ouvir</button>
       <button type="button" class="msg-act-btn" onclick="copyChatMsg('${mid}', this)">📋 Copiar</button>
       <button type="button" class="msg-act-btn" onclick="shareChatMsg('${mid}', this)">↗ Compartilhar</button>
       ${meta.userText ? `<button type="button" class="msg-act-btn" onclick="retryChatMsg('${mid}')">↻ Tentar novamente</button>` : ''}`;
   }
-  return bar;
+
+  dots.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const wasOpen = pop.classList.contains('open');
+    document.querySelectorAll('.wa-actions-popover.open').forEach((p) => p.classList.remove('open'));
+    if (!wasOpen) {
+      const box = document.getElementById('chatHistory');
+      const btnRect = dots.getBoundingClientRect();
+      const boxRect = box ? box.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth };
+      const isLeftHalf = (btnRect.left - boxRect.left) < (boxRect.width / 2);
+      const nearTop = (btnRect.top - boxRect.top) < 170;
+      pop.classList.toggle('open-right', isLeftHalf);
+      pop.classList.toggle('open-left', !isLeftHalf);
+      pop.classList.toggle('open-down', nearTop);
+      pop.classList.add('open');
+    }
+  });
+
+  pop.addEventListener('click', () => {
+    setTimeout(() => pop.classList.remove('open'), 120);
+  });
+
+  wrap.appendChild(dots);
+  wrap.appendChild(pop);
+  return wrap;
 }
 
 window.copyChatMsg = async (mid, btnEl) => {
@@ -344,8 +380,8 @@ function renderAgentHub() {
   document.documentElement.style.setProperty('--agent-primary', prim);
   document.documentElement.style.setProperty('--agent-glow', glow);
 
-  const stage = document.getElementById('iaStageCard');
-  if (stage) stage.className = `card ia-stage anim-${anim}`;
+   const stage = document.getElementById('iaStageCard');
+  if (stage) stage.className = `card ia-stage anim-${anim} wa-chat-card-clean`;
 
   const av = document.getElementById('stageAvatar');
   if (av) {
@@ -366,9 +402,13 @@ function renderAgentHub() {
     .join('');
 
   document.getElementById('chatInput').placeholder = AGENT_PLACEHOLDERS[activeAgent] || 'Digite sua mensagem...';
-  document.getElementById('btnChatSend').textContent = activeAgent === 'conselho'
-    ? 'Convocar Conselho Completo'
-    : `Enviar para ${meta.nome}`;
+    const sendBtnEl = document.getElementById('btnChatSend');
+  if (sendBtnEl) {
+    const lblSend = activeAgent === 'conselho' ? 'Convocar Conselho Completo' : `Enviar para ${meta.nome}`;
+    sendBtnEl.title = lblSend;
+    sendBtnEl.setAttribute('aria-label', lblSend);
+    sendBtnEl.textContent = '➤';
+  }
 
   document.getElementById('poseidonForceWrap').classList.toggle('hidden', activeAgent !== 'conselho');
   document.getElementById('analiticoWrap')?.classList.toggle('hidden', !['athena', 'ratchet'].includes(activeAgent));
@@ -450,10 +490,112 @@ window.runAgentChip = (idx) => {
   if (chip) sendChatMessage(chip.msg, { originChannel: 'text' });
 };
 
-function appendChat(role, html, actionMeta = null) {
+let lastRenderedChatDay = '';
+const htmlArtifactsStore = new Map();
+let artifactSeq = 0;
+
+function getBelemDayKey(isoDate) {
+  try {
+    const d = isoDate ? new Date(isoDate) : new Date();
+    if (isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(d);
+  } catch {
+    return '';
+  }
+}
+
+function formatChatDayLabel(dayKey) {
+  if (!dayKey) return '';
+  const hoje = getBelemDayKey(new Date().toISOString());
+  const ontem = getBelemDayKey(new Date(Date.now() - 86400000).toISOString());
+  if (dayKey === hoje) return 'Hoje';
+  if (dayKey === ontem) return 'Ontem';
+  const [y, m, d] = dayKey.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function ensureChatDatePill(box, isoDate) {
+  if (!box) return;
+  const dayKey = getBelemDayKey(isoDate);
+  if (!dayKey || dayKey === lastRenderedChatDay) return;
+  lastRenderedChatDay = dayKey;
+  const pill = document.createElement('div');
+  pill.className = 'chat-date-pill-native';
+  pill.dataset.nativeDate = dayKey;
+  pill.innerHTML = `<span>${formatChatDayLabel(dayKey)}</span>`;
+  box.appendChild(pill);
+}
+
+function extractHtmlArtifact(rawText) {
+  const fence = '`'.repeat(3);
+  const re = new RegExp(fence + 'html\\s*([\\s\\S]*?)' + fence, 'i');
+  const m = String(rawText || '').match(re);
+  return m && m[1] && m[1].trim().length > 40 ? m[1].trim() : null;
+}
+
+function buildArtifactBarHtml(rawText, titleHint = 'Preview Ao Vivo · A.L.F.R.E.D.') {
+  const code = extractHtmlArtifact(rawText);
+  if (!code) return '';
+  const aid = `art_${++artifactSeq}`;
+  htmlArtifactsStore.set(aid, { code, title: titleHint });
+  return `
+    <div class="artifact-bar">
+      <button type="button" class="btn-ok" onclick="openHtmlArtifact('${aid}')">👁️ Preview Ao Vivo</button>
+      <button type="button" class="btn-ghost" onclick="downloadHtmlArtifact('${aid}')">⬇️ Baixar HTML</button>
+    </div>`;
+}
+
+window.openHtmlArtifact = (aid) => {
+  const item = htmlArtifactsStore.get(aid);
+  if (!item) return;
+  let modal = document.getElementById('artifactPreviewModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'artifactPreviewModal';
+    modal.className = 'modal-backdrop';
+    modal.innerHTML = `
+      <div class="modal-card" style="max-width:960px;width:96%">
+        <div class="modal-head">
+          <h3 id="artifactPreviewTitle">Preview Ao Vivo</h3>
+          <button type="button" class="btn-ghost" onclick="document.getElementById('artifactPreviewModal')?.classList.add('hidden')">✕</button>
+        </div>
+        <iframe id="artifactPreviewFrame" class="artifact-frame" sandbox="allow-scripts allow-forms"></iframe>
+      </div>`;
+    document.body.appendChild(modal);
+  }
+  modal.querySelector('#artifactPreviewTitle').textContent = item.title || 'Preview Ao Vivo';
+  modal.querySelector('#artifactPreviewFrame').srcdoc = item.code;
+  modal.classList.remove('hidden');
+};
+
+window.downloadHtmlArtifact = (aid) => {
+  const item = htmlArtifactsStore.get(aid);
+  if (!item) return;
+  const blob = new Blob([item.code], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `painel_conselho_${Date.now()}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+function appendThinkingIndicator(labelText) {
   const box = document.getElementById('chatHistory');
+  const line = document.createElement('div');
+  line.className = 'chat-thinking-line';
+  line.innerHTML = `<span>${esc(labelText)}</span><span class="chat-thinking-dots" aria-hidden="true"></span>`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+  return line;
+}
+
+function appendChat(role, html, actionMeta = null, criadoEm = null) {
+  const box = document.getElementById('chatHistory');
+  if (criadoEm !== false) ensureChatDatePill(box, criadoEm || new Date().toISOString());
   const wrap = document.createElement('div');
   wrap.className = `msg-wrap ${role}`;
+  if (actionMeta?.auditId) wrap.dataset.auditId = String(actionMeta.auditId);
   const bubble = document.createElement('div');
   bubble.className = `bubble ${role}`;
   bubble.innerHTML = html;
@@ -544,28 +686,41 @@ async function loadChatSessionHistory() {
     if (Array.isArray(oldRows) && oldRows.length) rows = oldRows;
   }
 
-  box.innerHTML = '';
+    box.innerHTML = '';
+  lastRenderedChatDay = '';
   if (!rows.length) {
     const meta = getAgentMeta(activeAgent);
     const saudacao = activeAgent === 'conselho'
       ? 'Conselho pronto para deliberação. Apresente o dilema para receber os pareceres e exercer seu voto soberano.'
       : `${meta.nome} conectado(a) na pasta "${activeFolder}". Código de Conduta ativo e memória contínua pronta.`;
-    appendChat('ai', esc(saudacao));
+    appendChat('ai', esc(saudacao), null, false);
     return;
   }
 
   rows.forEach((r) => {
     const uText = String(r.mensagem_usuario || '');
-    appendChat('user', esc(uText), { role: 'user', auditId: r.id, text: uText, userText: uText });
+    const ts = r.criado_em || new Date().toISOString();
+    if (r.iniciativa_ia) {
+      ensureChatDatePill(box, ts);
+      const tagEl = document.createElement('div');
+      tagEl.className = 'chat-init-tag';
+      tagEl.textContent = `⚡ ${uText}`;
+      box.appendChild(tagEl);
+    } else if (uText) {
+      appendChat('user', esc(uText), { role: 'user', auditId: r.id, text: uText, userText: uText }, ts);
+    }
     if (r.modo === 'CONSELHO' && r.pareceres_json) {
       appendChat('ai', buildCouncilHtml(r.pareceres_json, r.id, r.decisao_humana, r.nota_humana || ''),
-        { role: 'ai', auditId: r.id, agentSlug: 'athena', text: formatCouncilPlainText(r.pareceres_json), userText: uText });
+        { role: 'ai', auditId: r.id, agentSlug: 'athena', text: formatCouncilPlainText(r.pareceres_json), userText: uText }, ts);
     } else {
       const aiText = String(r.resposta_sintese || '');
-      appendChat('ai', formatAiText(aiText),
-        { role: 'ai', auditId: r.id, agentSlug: r.agente_principal || activeAgent, text: aiText, userText: uText });
+      if (aiText) {
+        appendChat('ai', formatAiText(aiText) + buildArtifactBarHtml(aiText),
+          { role: 'ai', auditId: r.id, agentSlug: r.agente_principal || activeAgent, text: aiText, userText: r.iniciativa_ia ? '' : uText }, ts);
+      }
     }
   });
+
 }
 
 async function sendChatMessage(mensagem, opts = {}) {
@@ -576,11 +731,12 @@ async function sendChatMessage(mensagem, opts = {}) {
   const sessTag = getSessionTag(activeAgent);
   const originMeta = getAgentMeta(activeAgent);
 
-  const userMsg = appendChat('user', esc(texto));
+    const nowIso = new Date().toISOString();
+  const userMsg = appendChat('user', esc(texto), null, nowIso);
   const isConselho = activeAgent === 'conselho';
-  const aiMsg = appendChat('ai', isConselho
-    ? '<em>Convocando os 5 agentes sob o Código de Conduta...</em>'
-    : `<em>Consultando ${esc(originMeta.nome)}...</em>`);
+  const thinkingEl = appendThinkingIndicator(
+    isConselho ? 'Convocando o Conselho' : `Consultando ${originMeta.nome}`
+  );
 
   btn.disabled = true;
   try {
@@ -589,17 +745,24 @@ async function sendChatMessage(mensagem, opts = {}) {
       const res = await callJarvisBrain({
         acao: 'conselho', mensagem: texto, sessao_tag: sessTag, pasta: activeFolder, convocar_poseidon: convocarPoseidon
       });
-      aiMsg.bubble.innerHTML = buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', '');
+      thinkingEl.remove();
       userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
-      aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, agentSlug: 'athena', text: formatCouncilPlainText(res.conselho), userText: texto }));
-      auditoriaCache.unshift({
-        id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'CONSELHO',
-        agente_principal: 'conselho', pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
-        resposta_sintese: res.conselho?.sintese_final || '', pareceres_json: res.conselho,
-        poseidon_acionado: Boolean(res.conselho?.athena_autorizou_poseidon),
-        desempate_por: res.conselho?.desempate_por || null, decisao_humana: 'PENDENTE',
-        nota_humana: null, modelo_utilizado: res.modelo_utilizado || '', criado_em: new Date().toISOString()
-      });
+      appendChat(
+        'ai',
+        buildCouncilHtml(res.conselho, res.auditoria_id, 'PENDENTE', ''),
+        { role: 'ai', auditId: res.auditoria_id, agentSlug: 'athena', text: formatCouncilPlainText(res.conselho), userText: texto },
+        nowIso
+      );
+      if (!auditoriaCache.some((r) => r.id === res.auditoria_id)) {
+        auditoriaCache.unshift({
+          id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'CONSELHO',
+          agente_principal: 'conselho', pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
+          resposta_sintese: res.conselho?.sintese_final || '', pareceres_json: res.conselho,
+          poseidon_acionado: Boolean(res.conselho?.athena_autorizou_poseidon),
+          desempate_por: res.conselho?.desempate_por || null, decisao_humana: 'PENDENTE',
+          nota_humana: null, modelo_utilizado: res.modelo_utilizado || '', criado_em: nowIso
+        });
+      }
       window.VoiceHub?.deliverResponse(originMeta, res.conselho?.sintese_final || '', originChannel);
     } else {
       const usarBusca = document.getElementById('chatBusca').checked;
@@ -608,6 +771,7 @@ async function sendChatMessage(mensagem, opts = {}) {
         acao: 'consultar', agente: activeAgent, mensagem: texto, pasta: activeFolder,
         sessao_tag: sessTag, usar_busca: usarBusca, modo_analitico: modoAnalitico, modo_voz: originChannel === 'voice'
       });
+      thinkingEl.remove();
       const aiText = res.resposta || 'Sem resposta.';
       let extraCmdHtml = '';
       if (res.acao_ui?.tipo === 'COMANDO_ENFILEIRADO' && res.acao_ui.comando_id) {
@@ -622,16 +786,25 @@ async function sendChatMessage(mensagem, opts = {}) {
           </div>`;
       }
 
-      aiMsg.bubble.innerHTML = formatAiText(aiText) + extraCmdHtml + renderSourcesHtml(res.fontes);
       userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: res.auditoria_id, text: texto, userText: texto }));
-      aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: res.auditoria_id, agentSlug: activeAgent, text: aiText, userText: texto }));
-      auditoriaCache.unshift({
-        id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'INDIVIDUAL',
-        agente_principal: activeAgent, pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
-        resposta_sintese: aiText, pareceres_json: null, poseidon_acionado: activeAgent === 'poseidon',
-        desempate_por: null, decisao_humana: 'INFORMATIVO', nota_humana: null,
-        modelo_utilizado: res.modelo_utilizado || '', criado_em: new Date().toISOString()
-      });
+      const alreadyRendered = res.auditoria_id && document.querySelector(`#chatHistory [data-audit-id="${res.auditoria_id}"].ai`);
+      if (!alreadyRendered) {
+        appendChat(
+          'ai',
+          formatAiText(aiText) + buildArtifactBarHtml(aiText) + extraCmdHtml + renderSourcesHtml(res.fontes),
+          { role: 'ai', auditId: res.auditoria_id, agentSlug: activeAgent, text: aiText, userText: texto },
+          nowIso
+        );
+      }
+      if (!auditoriaCache.some((r) => r.id === res.auditoria_id)) {
+        auditoriaCache.unshift({
+          id: res.auditoria_id, usuario_id: currentProfile?.id || null, modo: 'INDIVIDUAL',
+          agente_principal: activeAgent, pasta: activeFolder, sessao_tag: sessTag, mensagem_usuario: texto,
+          resposta_sintese: aiText, pareceres_json: null, poseidon_acionado: activeAgent === 'poseidon',
+          desempate_por: null, decisao_humana: 'INFORMATIVO', nota_humana: null,
+          modelo_utilizado: res.modelo_utilizado || '', criado_em: nowIso
+        });
+      }
 
       window.VoiceHub?.deliverResponse(originMeta, aiText, originChannel);
       if (res.acao_ui && res.acao_ui.tipo !== 'COMANDO_ENFILEIRADO') {
@@ -641,14 +814,20 @@ async function sendChatMessage(mensagem, opts = {}) {
     renderAuditoriaList();
     renderStageSessions();
   } catch (err) {
-    aiMsg.bubble.innerHTML = `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`;
+    thinkingEl.remove();
     userMsg.wrap.appendChild(buildMsgActionsEl({ role: 'user', auditId: null, text: texto, userText: texto }));
-    aiMsg.wrap.appendChild(buildMsgActionsEl({ role: 'ai', auditId: null, agentSlug: activeAgent, text: err.message, userText: texto }));
+    appendChat(
+      'ai',
+      `<span style="color:var(--danger)">Erro: ${esc(err.message)}</span>`,
+      { role: 'ai', auditId: null, agentSlug: activeAgent, text: err.message, userText: texto },
+      nowIso
+    );
   } finally {
     btn.disabled = false;
     const box = document.getElementById('chatHistory');
     if (box) box.scrollTop = box.scrollHeight;
   }
+
 }
 
 window.quickAsk = (pergunta) => sendChatMessage(pergunta, { originChannel: 'text' });
@@ -1160,3 +1339,80 @@ document.addEventListener('DOMContentLoaded', () => {
     else showMsg('pMsg', 'Perfil de comunicação atualizado!');
   });
 });
+// === SUPABASE REALTIME NO CHAT & ABERTURA DIRETA DE INICIATIVAS (TEXTO / VOZ) ===
+let councilRealtimeBound = false;
+
+window.openProactiveConversation = async (agentSlug, sessTag, startVoice = false) => {
+  const dest = agentSlug || 'athena';
+  if (typeof switchTab === 'function') switchTab('jarvis');
+  activeAgent = dest;
+  localStorage.setItem('jarvis_active_agent', dest);
+  if (sessTag) localStorage.setItem(`jarvis_sess_${dest}`, sessTag);
+  renderAgentHub();
+  await loadChatSessionHistory();
+  renderStageSessions();
+  if (startVoice) {
+    setTimeout(() => window.VoiceHub?.toggleMic?.(), 450);
+  }
+};
+
+function bindCouncilRealtime() {
+  if (councilRealtimeBound || typeof db === 'undefined' || !currentProfile?.id) return;
+  councilRealtimeBound = true;
+  db.channel(`council_chat_live_${currentProfile.id}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'auditoria_conselho', filter: `usuario_id=eq.${currentProfile.id}` },
+      (payload) => {
+        const row = payload.new;
+        if (!row || !row.id) return;
+        if (!auditoriaCache.some((r) => r.id === row.id)) {
+          auditoriaCache.unshift(row);
+          renderStageSessions();
+          renderAuditoriaList();
+        }
+        const curSess = getSessionTag(activeAgent);
+        if (row.agente_principal === activeAgent && row.sessao_tag === curSess) {
+          const box = document.getElementById('chatHistory');
+          if (box && !box.querySelector(`[data-audit-id="${row.id}"].ai`)) {
+            box.querySelectorAll('.chat-thinking-line').forEach((el) => el.remove());
+            const aiText = String(row.resposta_sintese || '');
+            if (row.iniciativa_ia) {
+              ensureChatDatePill(box, row.criado_em);
+              const tagEl = document.createElement('div');
+              tagEl.className = 'chat-init-tag';
+              tagEl.textContent = `⚡ ${String(row.mensagem_usuario || '')}`;
+              box.appendChild(tagEl);
+            }
+            if (aiText) {
+              appendChat(
+                'ai',
+                formatAiText(aiText) + buildArtifactBarHtml(aiText),
+                { role: 'ai', auditId: row.id, agentSlug: row.agente_principal, text: aiText, userText: row.iniciativa_ia ? '' : String(row.mensagem_usuario || '') },
+                row.criado_em
+              );
+            }
+          }
+        }
+      }
+    )
+    .subscribe();
+}
+
+document.addEventListener('click', () => {
+  document.querySelectorAll('.wa-actions-popover.open').forEach((p) => p.classList.remove('open'));
+});
+
+setInterval(() => {
+  if (!councilRealtimeBound && typeof currentProfile !== 'undefined' && currentProfile?.id) {
+    bindCouncilRealtime();
+    const sp = new URLSearchParams(window.location.search);
+    const openAg = sp.get('open_agent');
+    const openSess = sp.get('open_sess');
+    if (openAg) {
+      const openVoice = sp.get('open_voice') === '1';
+      history.replaceState({}, '', './index.html');
+      window.openProactiveConversation(openAg, openSess, openVoice);
+    }
+  }
+}, 1200);
